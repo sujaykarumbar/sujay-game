@@ -5,7 +5,7 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
   const clamp=(x,a,b)=>max(a,min(b,x)),mix=(x,y,k,dt)=>x+(y-x)*(1-Math.exp(-k*dt)),delta=(a,b)=>atan2(sin(b-a),cos(b-a));
   const keys=new Set(),places=$('finder'),settings=$('settings'),radar=$('radar').getContext('2d'),seen=new Set();
   const pos=hero.position,probe=new T.Vector3(),ray=new T.Raycaster(),cursor=new T.Vector2();
-  let displays;
+  let displays,missions;
   let room=-1,overviewMode=false,busy=false,paused=false,sprint=false,near=null,vx=0,vz=0,heading=0,yaw=0,pitch=.18,zoom=4.3;
   let look=0,tilt=.212,camY=.43,lagX=0,lagZ=0,camDist=4.03,route=[],destination=null,stuck=0;
   let joyX=0,joyY=0,stickID=null,noticeTimer,clockText='',lastHUD=-1,touchTime=0;
@@ -123,13 +123,14 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     camera.fov=overviewMode?46:innerWidth<innerHeight?66:55;
     camera.near=overviewMode?.7:.055;camera.updateProjectionMatrix()
   }
-  function place(i,x,z,a){
+  function place(i,x,z,a,challenge=false){
+    if(!challenge)missions?.leave();
     portraitMode(false);portraitMix=0;room=i;setRoom(i);parent.postMessage({type:'room',index:i},location.origin);document.body.classList.toggle('in-interior',i>=0);
     const current=i<0?scene:getRooms()[i].scene;
     current.add(hero,shadow,fill);
     heading=look=yaw=a;pitch=tilt=i<0?.181:.145;zoom=i<0?4.32:4.05;
     vx=vz=lagX=lagZ=0;pos.set(x,ground(i,x,z),z);camY=pos.y;camDist=zoom;
-    if(i===-1 && x===1 && z===17.5){
+    if(!challenge && i===-1 && x===1 && z===17.5){
       heading=PI;pitch=tilt=.115;zoom=camDist=3.36
     }
     hero.rotation.y=heading;near=null;stopRoute();release();follow();
@@ -141,14 +142,14 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     if(i>=0){
       $('district').textContent=doors[i].place;$('inspect').textContent=['About me','View projects','View agency','View work','View skills','Contact'][i]+' ↗';
       seen.add(i);try{localStorage.setItem('aurelia.rooms',JSON.stringify([...seen]))}catch{}
-      if(i===1||i===3)notify('Select a display or walk up and press E',2750)
+      if(!challenge&&(i===1||i===3))notify('Select a display or walk up and press E',2750)
     }
     for(const d of doors)d.marker.hidden=true;
     lastHUD=-1
   }
   function change(i){
     if(busy||i===room)return;
-    busy=true;release();stopRoute();closeMenus();
+    missions?.leave();busy=true;release();stopRoute();closeMenus();
     const old=doors[room];$('scene-fade').classList.add('active');
     setTimeout(()=>{
       if(i>=0)place(i,...spawns[i],0);
@@ -158,7 +159,7 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
   }
   function goto(d){
     if(room>=0||busy)return;
-    follow();release();stopRoute();
+    missions?.leave();follow();release();stopRoute();
     if(dist(d)<3.3){change(d.i);return}
     route=plan.path(pos.x,pos.z,d.tx,d.tz);
     if(!route.length){notify('Step into the open and choose the room again.');return}
@@ -208,7 +209,7 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     }
     if(automatic){
       // Ease in without overshooting the last short section of a waypoint.
-      const remaining=hypot(destination.x-pos.x,destination.z-pos.z);
+      const remaining=dist(destination||{x:route.at(-1)[0],z:route.at(-1)[1]});
       speed=min(speed,hypot(vx,vz)+dt*12,max(2,(remaining-1.6)*3.3))
     }
     const ease=automatic?1:1-Math.exp(-(dx||dz?10:16)*dt);
@@ -279,6 +280,7 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
       const k=min(1,68/max(1,dist(d)));
       c.save();c.translate(pos.x+k*(d.x-pos.x),pos.z+k*(d.z-pos.z));c.rotate(PI/4-yaw);c.fillStyle=d.color;c.strokeStyle='#0c1621';c.lineWidth=1.6;c.fillRect(-3.6,-3.6,7.2,7.2);c.strokeRect(-3.6,-3.6,7.2,7.2);c.restore()
     }
+    missions?.drawMap(c);
     c.restore();c.save();c.translate(165,165);
     let grad=c.createRadialGradient(0,0,2,0,0,99);grad.addColorStop(0,'#abffedac');grad.addColorStop(1,'#abffed00');
     c.fillStyle=grad;c.beginPath();c.moveTo(0,0);c.lineTo(-65,-93);c.lineTo(65,-93);c.fill();
@@ -341,6 +343,17 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     $('inspect').onclick=()=>panel(doors[room].id);$('prompt').onclick=()=>overviewMode?follow():interact();
     document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeMenus);
     place(-1,1,17.5,0);
+    missions=installMissions({
+      T,scene,plan,hero,camera,release,closeMenus,stopRoute,place,openPortfolio:panel,notify,
+      blocked:()=>busy||paused,
+      aim:([x,z])=>{look=atan2(pos.x-x,pos.z-z);tilt=.20},
+      walkTo:([x,z])=>{
+        if(busy||paused||room>=0)return;
+        follow();stopRoute();release();touchTime=0;
+        route=plan.path(pos.x,pos.z,x,z);
+        if(!route.length)notify('Move away from the obstacle and try again.')
+      }
+    });
     bindControls()
   }
   function bindControls(){
@@ -348,12 +361,13 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     function key(e){
       if(paused||busy||winDialogOpen()||e.altKey||e.ctrlKey||e.metaKey)return;
       const k=e.key.toLowerCase();
+      if(missions.keypress(e,k))return;
       if(e.target?.type==='range'&&k.startsWith('arrow'))return;
       if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','r','shift','e','m','escape','c','v'].includes(k))return;
       e.preventDefault();if(e.repeat)return;keys.add(k);
       if(k==='escape'){
         if(!places.hidden||!settings.hidden)closeMenus();
-        else if(portrait)portraitMode(false);else if(overviewMode)follow();else if(route.length)stopRoute();else if(room>=0)change(-1)
+        else if(portrait)portraitMode(false);else if(overviewMode)follow();else if(route.length)stopRoute();else if(missions.active())missions.leave();else if(room>=0)change(-1)
       }else if(k==='m')menu(places);
       else if(k==='e')overviewMode?follow():interact();
       else if(k==='v')portraitMode(!portrait);
@@ -419,7 +433,7 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     v.mesh.visible=side>1.44||abs(ahead)>3.3;
     return v.speed*dt*v.dir
   }
-  return {init,resize,vehicleStep,overview,isOverview:()=>overviewMode,suspended:()=>paused,showPerson(p){
+  return {init,resize,vehicleStep,overview,isOverview:()=>overviewMode,suspended:()=>paused||missions?.opened(),showPerson(p){
     if(hypot(pos.x-p.x,pos.z-p.z)<1.25)return false;
     if(overviewMode)return true;
     // Keep the line from the chase camera to Sujay clear of passers-by.
@@ -427,7 +441,9 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     const u=clamp((px*dx+pz*dz)/max(.01,dx*dx+dz*dz),0,1);
     return hypot(px-u*dx,pz-u*dz)>.68+u*.27 && hypot(px-dx,pz-dz)>1.9
   },update(dt,time){
-    step(Math.max(.0001,dt),time);hud(time);
+    step(Math.max(.0001,dt),time);
+    missions.tick(dt,time,yaw,hypot(vx,vz)>.02,busy||portrait||overviewMode||!places.hidden||!settings.hidden);
+    hud(time);
     if(renderer.software)renderer.adjustDetail(hypot(vx,vz)>.08||abs(delta(yaw,look))>.018,time)
   }}
 }

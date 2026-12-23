@@ -2,9 +2,22 @@
 
 **Sujay S G — Beyond the Code**
 
-[Play the portfolio](https://sujay-quest.quirkydulse128.chatgpt.site) · [Import into Vercel](https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2Fsujaykarumbar%2Fsujay-game)
+[Play the portfolio](https://sujay-game.vercel.app) · [Import into Vercel](https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2Fsujaykarumbar%2Fsujay-game)
 
 Aurelia is a static Three.js portfolio. The character starts in Central Park. Six buildings lead to walkable interiors, with a brief fade at each entrance.
+
+## Optional missions
+
+Choose **Missions** or press **J**. Select any card to jump to its starting location. During a challenge, the mission banner or J opens the board. Choose Resume, End mission or Free roam. Navigating to a different building ends the current challenge. All six rooms and the portfolio navigation remain accessible without earning XP.
+
+| Mission | How to play | First completion |
+| --- | --- | --- |
+| Fountain Rush | Cross nine gold gates around the fountain. The clock starts on movement and counts game time. Gold takes 25 seconds or less, silver takes up to 40 seconds. | 150 XP |
+| CampusFind | Look for a mint screen with a lightning bolt, then take the laptop to the drop box outside Cinema Café. | 200 XP |
+| Client Match | Read three sample briefs and choose the corresponding WebMorph sites with a tap or keys 1–3. | 150 XP |
+| Signal Sync | Follow the flashing pads with a tap or keys 1–4. Use Show pattern to watch again. | 200 XP |
+
+Use Run on the outdoor mission banner for help reaching the next checkpoint or laptop. Optional sound cues are off by default. Replays can improve your best time. Completed missions, the best lap and preferences are saved in this browser on this domain when local storage is available. Collect 700 XP to unlock the gold trail, then toggle it from the board.
 
 ## Run locally
 
@@ -53,7 +66,11 @@ Edit catalog.js to change descriptions, artwork, technologies, external links an
 
 The agency cover photos and logo come from the corresponding public sujaykarumbar repositories. The Manoj Driving School cover is an original SVG. The six personal project covers are illustrations.
 
+The mission rules are in `website/quests.js`. The board, puzzles and rewards live in `website/missions.js`. `website/mission-art.js` builds the gates, laptops, drop box and trail in Three.js.
+
 ## Local checks
+
+Run `node ../checks/test-missions.cjs` from the website folder to check gate access, all possible laptop locations, randomized client requests and memory sequences, retries and saved rewards.
 
 With Node.js 18 or later, run `node ../checks/verify.cjs` from the website folder. No installation is required. It checks the exterior paths, display selections, panel data, image paths and finite character transforms. The checks use simplified geometry for the atrium trees. They do not simulate the graphics driver or external sites.
 
