@@ -1,0 +1,55 @@
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const T=global.THREE=require(process.cwd()+'/three.min.js');
+global.self=global;global.window=global;global.document={getElementById:()=>null};
+T.TextureLoader.prototype.load=function(url,cb){const t=new T.Texture();if(cb)queueMicrotask(()=>cb(t));return t};
+require(process.cwd()+'/GLTF128.js');
+const makeSujay=new Function(fs.readFileSync('character.js','utf8')+';return makeSujay')();
+let model;
+T.GLTFLoader.prototype.load=function(url,cb,progress,onError){
+  const bytes=fs.readFileSync(url);
+  this.parse(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'',g=>{model=g;cb(g);test()},e=>{onError(e);process.exitCode=1})
+};
+const actor=makeSujay(T);
+function test(){
+  assert.equal(actor.root.userData.model,'ready');
+  assert.equal(model.animations.length,4);
+  assert.deepEqual(model.animations.map(a=>a.name),['idle','walk','run','sprint']);
+  const meshes=[];
+  model.scene.traverse(o=>{if(o.isMesh){meshes.push(o);assert(o.isSkinnedMesh);assert(o.material.map);assert.equal(o.skeleton.bones.length,28);assert(o.bindMatrix.equals(new T.Matrix4()))}});
+  const skin=new Function(fs.readFileSync('cpu.js','utf8').split(' function skinnedPositions')[1].split(' const cachedMatrix=')[0].replace(/^\(o,g\)\{/,'return function(o,g){'))();
+  const boot=meshes.find(o=>o.name==='Leather'),body=meshes.find(o=>o.name==='Portrait'),hair=meshes.find(o=>o.name==='Hair');
+  const world=m=>skin(m,m.geometry),v=new T.Vector3();
+  const limits=(m,axis=1)=>{
+    const p=world(m);
+    let min=Infinity,max=-Infinity;
+    for(let i=axis;i<p.length;i+=3){min=Math.min(min,p[i]);max=Math.max(max,p[i])}
+    assert(Number.isFinite(min+max));return [min,max]
+  };
+  for(let count=0;count<6;count++){
+    const speed=[0,1.56,3.38,5.25,5.85,0][count];
+    const clearance=[],top=[],reach=[],h=[];
+    for(let j=0;j<120;j++){
+      actor.animate(speed,1/60,0,0);actor.root.updateMatrixWorld(true);
+      if(j%12===0){
+        for(const m of meshes){
+          const pts=world(m);
+          assert(pts.every(Number.isFinite));
+          for(let k=0;k<pts.length/3;k+=151){
+            m.boneTransform(k,v).applyMatrix4(m.matrixWorld);
+            assert(v.distanceTo(new T.Vector3().fromArray(pts,k*3))<.00001);
+          }
+        }
+      }
+      clearance.push(limits(boot)[0]);top.push(limits(hair)[1]);
+      const ankle=boot.skeleton.bones.find(b=>b.name==='footL');
+      if(ankle)reach.push(ankle.matrixWorld.elements[14]);
+      h.push(limits(body,2)[0]);
+    }
+    function range(a){return [Math.min(...a),Math.max(...a)].map(k=>+k.toFixed(3))}
+    console.log(speed,'sole',range(clearance),'height',range(top),'ankle Z',range(reach),'nose Z',range(h));
+    assert(Math.min(...clearance)>-.065 && Math.max(...clearance)<.24);
+    assert(Math.max(...top)<2 && Math.min(...top)>1.42);
+    if(speed)assert(Math.max(...reach)-Math.min(...reach)>.38);
+  }
+  console.log('720 poses, all 4 clips, CPU skinning matches Three.js on sampled vertices')
+}

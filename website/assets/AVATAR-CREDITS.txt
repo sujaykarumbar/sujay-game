@@ -1,0 +1,20 @@
+Sujay S G • Playable character
+
+The portrait comes from Sujay's supplied photograph. The custom face UVs, hair, hand pose, fitted clothing, animation retargeting and playback are part of this portfolio.
+
+MakeHuman human mesh, macro targets, rig and bundled clothing assets
+https://github.com/makehumancommunity/makehuman
+https://github.com/coz-eduardo-hernandez/makehuman-assets
+https://github.com/ffunch/vrm-avatar-maker
+The original MakeHuman body and outfit assets are CC0. Their credits include Data Collection AB, Joel Palmius and Jonas Hauquier. The portrait and personal likeness are separate from the CC0 assets.
+
+Locomotion
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.
+Carnegie Mellon Graphics Lab motion capture, subjects 16 and 09
+Walking 16_15, jogging 16_35, sprinting 09_01
+MotionBuilder-compatible BVH conversion by Bruce Hahne
+https://github.com/una-dinosauria/cmu-mocap
+
+Three.js r128 and GLTFLoader, MIT
+https://github.com/mrdoob/three.js
+See THREE-LICENSE.txt in the root folder.

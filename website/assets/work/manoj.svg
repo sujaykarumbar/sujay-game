@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="540" viewBox="0 0 1024 540">
+<defs><linearGradient id="d" x2="0" y2="1"><stop stop-color="#132844"/><stop offset="1" stop-color="#375375"/></linearGradient></defs>
+<path fill="url(#d)" d="M0 0H1024V540H0z"/><circle cx="784" cy="234" r="168" fill="#ffbf47"/>
+<path fill="#1a314b" d="M0 361L347 267 601 325 723 252 801 287 1024 214V540H0"/>
+<path fill="#0e1b2d" d="M0 380L323 339 620 382 790 322 964 376 1024 303V540H0"/>
+<path d="M691 343C967 386 341 421 46 566H988C594 453 1089 400 691 343" fill="#304561"/>
+<path d="M691 345C1009 409 361 431 500 548" stroke="#ffbf47" stroke-width="9" stroke-dasharray="38 24" fill="none"/>
+<g font-family="Arial,sans-serif" fill="white" font-weight="900"><text x="65" y="168" font-size="90" font-style="italic">MANOJ</text><text x="70" y="222" font-size="33" letter-spacing="5" fill="#ffc15d">DRIVING SCHOOL</text></g><path fill="#ffbf47" d="M70 75h126l-8 13H62zm143 0h26l-8 13h-26z"/></svg>

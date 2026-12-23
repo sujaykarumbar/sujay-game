@@ -1,0 +1,51 @@
+dialog#details{width:min(880px,calc(100% - 26px));font-family:Arial,sans-serif}
+.dialog-frame{max-height:min(91dvh,845px);border-color:#385462;border-radius:17px;background:#0c1722}
+.dialog-top{padding:19px 24px}.dialog-top h2{font-size:clamp(22px,3vw,32px)}.dialog-footer{padding:12px 24px}.dialog-footer #return{width:auto;flex:none;margin:0;border-radius:8px}
+.dialog-footer #modal-reward{overflow-wrap:anywhere;min-width:0}.dialog-footer #modal-reward:empty:before{content:'AURELIA  /  SUJAY S G';letter-spacing:1.2px;color:#8da8b6;font-size:10px}
+#modal-content{padding:22px 24px 24px;font-size:15px;line-height:1.55}
+#modal-content p:last-child{margin-bottom:0}
+#modal-content h4,.entry-title small{display:block;color:#84eece;font:600 11px/1.35 var(--mono);text-transform:uppercase;letter-spacing:1.1px}
+#modal-content h3{font-size:23px;letter-spacing:-.4px;line-height:1.17}
+#modal-content .link-set{display:flex;gap:9px;flex-wrap:wrap;margin-top:19px}
+#modal-content .top-links{margin:0 0 20px}
+#modal-content .entry-link,.folio-pages button{color:#d9edf2;border-radius:8px;display:inline-flex;gap:9px;align-items:center;font-size:13px;font-weight:650;min-height:40px;line-height:1.25;padding:10px 13px;background:#1a2c3b;border:1px solid #385465;text-decoration:none}
+#modal-content .main-link{color:#062524;background:#90f6db;border-color:transparent}
+#modal-content .entry-link:hover,.folio-pages button:hover{filter:brightness(1.2)}
+.shelf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.entry{background:#122331;border:1px solid #2d4656;border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+.entry-head{width:100%;text-align:left;padding:0;display:block;font:inherit;color:inherit}
+.panel-art{display:block;width:100%;aspect-ratio:2/1;object-fit:cover;background:#09121b}
+.panel-art.contain{object-fit:contain;background:#fff9ed}
+.tile-art{background-image:url(assets/exhibits.webp);background-size:300% 200%}
+.entry-title{display:block;padding:18px 18px 6px}
+.entry-title strong{display:block;font-size:21px;color:#eef8ff;line-height:1.18;margin-top:6px;letter-spacing:-.5px}
+.entry-head:hover strong{color:#91ffdb}.entry-head strong:after{content:" ＋";font-weight:400;color:#88efd6;float:right}
+#modal-content .entry p{margin:0 18px 16px;font-size:14px;flex:1}
+#modal-content .entry .link-set,.skill-detail{margin:0;padding:0 18px 18px}
+#modal-content .skill-detail .tag-list{margin:0 0 15px}
+.feature,.studio-intro,.bio{display:grid;grid-template-columns:1fr 1.16fr;align-items:center;gap:24px}
+.feature .panel-art,.studio-intro .panel-art,.bio img{width:100%;border-radius:10px}
+.feature img.panel-art{height:auto;max-height:375px;aspect-ratio:auto;object-fit:contain}
+.lead{color:#e7f5ff;font-size:17px}
+.folio-pages{border-top:1px solid #304551;display:flex;align-items:center;justify-content:space-between;margin-top:20px;padding-top:17px;gap:5px}
+.folio-pages button{font-size:13px;padding:8px 10px}
+.folio-pages button:nth-child(2){color:#95f9df;background:none;border-color:transparent}
+.disciplines{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:22px}
+.disciplines section,.story section{border-top:1px solid #304858;padding-top:18px}
+.disciplines p{font-size:14px}
+#modal-content .disciplines h3{font-size:17px}
+.story section+section{margin-top:18px}.story section:first-child{border:none;padding-top:0}
+.bio{grid-template-columns:1fr 1.5fr}.profile-line{display:flex;align-items:center;gap:15px;margin-bottom:18px}
+.profile-line img{width:72px;height:72px;object-fit:cover;border-radius:50%}
+#modal-content .profile-line h3{margin-bottom:3px}
+.single-skill .entry{margin-bottom:15px}.single-skill{max-width:550px;margin:auto}
+#modal-content .contact-link{border-radius:8px}
+#modal-content .browse-item{border-radius:9px}.browse-item span:first-child{font:16px var(--mono)}
+@media(max-width:680px){
+ #modal-content,.dialog-top{padding:16px}.dialog-footer{padding:10px 14px}.dialog-frame{border-radius:12px}
+ .feature,.studio-intro,.bio,.shelf,.disciplines{grid-template-columns:minmax(0,1fr);gap:15px}
+ .bio img{max-width:160px}.feature img.panel-art{max-height:245px}
+ .dialog-footer #return{padding:12px;font-size:13px}.folio-pages button{font-size:12px;padding:7px}
+ .dialog-footer #modal-reward:empty:before{content:'AURELIA'}.entry-title strong{font-size:19px}
+}
+@media(max-height:500px){.dialog-top,.dialog-footer{padding:8px 14px}.dialog-frame{max-height:87dvh}.dialog-top h2{font-size:20px}.dialog-footer #return{padding:8px 12px}.dialog-top .eyebrow{display:none}#modal-content{padding:14px}}
