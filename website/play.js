@@ -1,11 +1,16 @@
 'use strict';
-function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,camState,setRoom,setView,getRooms}){
+function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,renderer,domEl,camState,setRoom,setView,getRooms}){
   const $=id=>document.getElementById(id),{sin,cos,PI,min,max,abs,hypot,atan2}=Math;
   const {doors,areas,spawns,ground,hit}=plan,actor=makeSujay(T),hero=actor.root;
   const clamp=(x,a,b)=>max(a,min(b,x)),mix=(x,y,k,dt)=>x+(y-x)*(1-Math.exp(-k*dt)),delta=(a,b)=>atan2(sin(b-a),cos(b-a));
   const keys=new Set(),places=$('finder'),settings=$('settings'),radar=$('radar').getContext('2d'),seen=new Set();
   const pos=hero.position,probe=new T.Vector3(),ray=new T.Raycaster(),cursor=new T.Vector2();
-  let displays,missions;
+  let displays,missions,jumpTime=Infinity,jumpCam=0,speedCam=0,stepPhase=0;
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function jump(){
+    if(busy||paused||portrait||overviewMode||missions?.riding()||missions?.opened()||jumpTime<1.18)return;
+    closeMenus();jumpTime=0
+  }
   let room=-1,overviewMode=false,busy=false,paused=false,sprint=false,near=null,vx=0,vz=0,heading=0,yaw=0,pitch=.18,zoom=4.3;
   let look=0,tilt=.212,camY=.43,lagX=0,lagZ=0,camDist=4.03,route=[],destination=null,stuck=0;
   let joyX=0,joyY=0,stickID=null,noticeTimer,clockText='',lastHUD=-1,touchTime=0;
@@ -16,6 +21,41 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
   sc.fillStyle=shade;sc.fillRect(0,0,128,128);
   const shadow=new T.Mesh(new T.PlaneGeometry(1.07,1.48),new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false}));
   shadow.rotation.x=-PI/2;shadow.userData.shadow=true;shadow.renderOrder=2;
+  // Project the moving skeleton onto the ground in the current sun direction.
+  // A single alpha mask prevents overlapping joints from darkening each other.
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+  const pen=canvas.getContext('2d',{willReadFrequently:!!renderer.software});
+  const mask=new T.CanvasTexture(canvas);mask.generateMipmaps=false;mask.minFilter=T.LinearFilter;
+  mask.userData={animatedShadow:true};
+  const cast=new T.Mesh(new T.PlaneGeometry(9,9),new T.MeshBasicMaterial({map:mask,transparent:true,depthWrite:false}));
+  cast.rotation.x=-PI/2;cast.renderOrder=1;cast.userData={actor:true,shadow:true};cast.visible=false;
+  const bones={},segments=[['root','spine01',.347],['neck01','head',.152],['head','head',.245],['upperarm01L','upperarm01R',.174]];
+  for(const side of ['L','R']){
+    for(const [a,b,w] of [['upperleg01','lowerleg01',.161],['lowerleg01','foot',.113],['foot','toe1-1',.116],
+      ['upperarm01','lowerarm01',.115],['lowerarm01','wrist',.093]])segments.push([a+side,b+side,w])
+  }
+  let lastCast=-1;
+  function projectShadow(floor,t){
+    cast.visible=room<0&&!portrait&&!missions?.riding()&&hero.userData.model==='ready'&&sunLight.intensity>.16;
+    if(!cast.visible)return;
+    cast.position.set(pos.x,floor+.015,pos.z);
+    if(t-lastCast<.026)return;
+    lastCast=t;
+    if(!bones.root)hero.traverse(o=>{if(o.isBone)bones[o.name]=o});
+    hero.updateMatrixWorld(true);
+    const L=sunLight.position,d=max(L.y,hypot(L.x,L.z)/1.4),dx=-L.x/d,dz=-L.z/d;
+    const coord=(b,j)=>{const p=b.matrixWorld.elements;return p[j]-(j===12?pos.x:pos.z)+(p[13]-floor)*(j===12?dx:dz)};
+    pen.setTransform(256/9,0,0,256/9,128,128);
+    pen.clearRect(-4.5,-4.5,9,9);
+    pen.strokeStyle='#070e1b';pen.lineCap='round';
+    for(const [start,end,width] of segments){
+      const a=bones[start],b=bones[end];if(!a||!b)continue;
+      pen.lineWidth=width;pen.beginPath();pen.moveTo(coord(a,12),coord(a,14));
+      pen.lineTo(coord(b,12)+.001,coord(b,14));pen.stroke()
+    }
+    cast.material.opacity=clamp(sunLight.intensity*.29,.15,.42);
+    mask.needsUpdate=true
+  }
   function groundShade(parent,x,y,z,w,h,strength,angle=0){
     const m=new T.Mesh(new T.PlaneGeometry(w,h),shadow.material.clone());
     m.material.opacity=strength;m.userData.shadow=true;m.rotation.x=-PI/2;m.rotation.z=angle;m.position.set(x,y,z);parent.add(m);return m
@@ -127,8 +167,10 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     if(!challenge)missions?.leave();
     portraitMode(false);portraitMix=0;room=i;setRoom(i);parent.postMessage({type:'room',index:i},location.origin);document.body.classList.toggle('in-interior',i>=0);
     const current=i<0?scene:getRooms()[i].scene;
-    current.add(hero,shadow,fill);
+    current.add(cast,hero,shadow,fill);
     heading=look=yaw=a;pitch=tilt=i<0?.181:.145;zoom=i<0?4.32:4.05;
+    jumpTime=Infinity;jumpCam=speedCam=stepPhase=hero.userData.lift=0;
+    hero.visible=shadow.visible=true;
     vx=vz=lagX=lagZ=0;pos.set(x,ground(i,x,z),z);camY=pos.y;camDist=zoom;
     if(!challenge && i===-1 && x===1 && z===17.5){
       heading=PI;pitch=tilt=.115;zoom=camDist=3.36
@@ -138,7 +180,7 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     $('exit').hidden=$('inspect').hidden=i<0;
     $('mapButton').hidden=i>=0;$('prompt').hidden=true;
     $('region').textContent=i<0?'Aurelia Metropolis':doors[i].name;
-    $('hints').innerHTML='<span><kbd>W A S D</kbd> Move</span><span><kbd>Shift</kbd> Run</span><span><kbd>Drag</kbd> Look</span><span><kbd>E</kbd> Interact</span>'+(i<0?'<span><kbd>M</kbd> Map</span>':'<span><kbd>Esc</kbd> Exit</span>');
+    $('hints').innerHTML='<span><kbd>W A S D</kbd> Move</span><span><kbd>Shift</kbd> Run</span><span><kbd>Space</kbd> Jump</span><span><kbd>Drag</kbd> Look</span><span><kbd>E</kbd> Interact</span>'+(i<0?'<span><kbd>M</kbd> Map</span>':'<span><kbd>Esc</kbd> Exit</span>');
     if(i>=0){
       $('district').textContent=doors[i].place;$('inspect').textContent=['About me','View projects','View agency','View work','View skills','Contact'][i]+' ↗';
       seen.add(i);try{localStorage.setItem('aurelia.rooms',JSON.stringify([...seen]))}catch{}
@@ -179,15 +221,18 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
   function release(){
     keys.clear();joyX=joyY=0;stickID=null;$('nub').style.transform='';vx=vz=0;
   }
-  function updateInput(){
+  function updateInput(raw=false){
     let x=joyX+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
     let z=joyY+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
     const mag=max(1,hypot(x,z));x/=mag;z/=mag;
+    if(raw)return [x,-z];
     if(portrait&&(x||z))portraitMode(false);
     const aim=portraitMix>.05?look:yaw;
     return [x*cos(aim)+z*sin(aim),z*cos(aim)-x*sin(aim)]
   }
   function step(dt,t){
+    jumpTime+=dt;
+    const pose=jumpPose(jumpTime);
     let [dx,dz]=updateInput(),speed=keys.has('shift')||sprint?5.25:1.56;
     if(keys.has('q')||keys.has('r'))look+=dt*(keys.has('q')?1.98:-1.98);
     if(dx||dz){if(overviewMode)follow();stopRoute()}
@@ -212,7 +257,10 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
       const remaining=dist(destination||{x:route.at(-1)[0],z:route.at(-1)[1]});
       speed=min(speed,hypot(vx,vz)+dt*12,max(2,(remaining-1.6)*3.3))
     }
-    const ease=automatic?1:1-Math.exp(-(dx||dz?10:16)*dt);
+    // Keep forward momentum in flight and let a fast reversal carry weight.
+    const opposing=(vx*dx+vz*dz)<-.6;
+    const response=pose.height>.03?2.4:opposing?9:dx||dz?8.3:12;
+    const ease=automatic?1:1-Math.exp(-response*dt);
     vx+=(dx*speed-vx)*ease;vz+=(dz*speed-vz)*ease;
     const oldX=pos.x,oldZ=pos.z;
     const n=max(1,Math.ceil(hypot(vx,vz)*dt/.1));
@@ -229,30 +277,41 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     }
     let turn=0;
     if(travel>.035){
-      turn=delta(heading,atan2(oldX-pos.x,oldZ-pos.z));heading+=turn*(1-Math.exp(-13*dt))
+      turn=delta(heading,atan2(oldX-pos.x,oldZ-pos.z));
+      const angularRate=pose.height>.03?5:travel>2.6?8.8:11.5;
+      heading+=clamp(turn*(1-Math.exp(-angularRate*dt)),-dt*10,dt*10)
     }
     const floor=ground(room,pos.x,pos.z);
-    pos.y=mix(pos.y,floor,25,dt);
-    hero.rotation.y=heading;actor.animate(travel,dt,t,clamp(turn,-1,1));
+    pos.y=mix(pos.y-(hero.userData.lift||0),floor,25,dt)+pose.height;
+    hero.userData.lift=pose.height;
+    hero.rotation.y=heading;actor.animate(travel,dt,t,clamp(turn,-1,1),pose);
+    shadow.scale.setScalar(1+pose.height*.29);
+    shadow.material.opacity=1-pose.height*.54;
+    projectShadow(floor,t);
     shadow.position.set(pos.x,floor+.018,pos.z+.07);
     fill.position.set(pos.x+sin(yaw)*1.5,pos.y+2.52,pos.z+cos(yaw)*1.5);
     if(!overviewMode){
       yaw+=delta(yaw,look)*(1-Math.exp(-18*dt));pitch=mix(pitch,tilt,16,dt);
       camY=mix(camY,floor,9,dt);lagX=mix(lagX,vx*.054,7,dt);lagZ=mix(lagZ,vz*.054,7,dt);
       const sx=sin(yaw),sz=cos(yaw),targetX=pos.x-lagX,targetZ=pos.z-lagZ;
-      let length=zoom;
-      for(let d=.12;d<zoom;d+=.12)if(hit(room,targetX+d*sx,targetZ+d*sz,.13,true)){length=max(.18,d-.16);break}
+      speedCam=mix(speedCam,reduced||portrait?0:clamp((travel-1.65)/3.6,0,1),4.7,dt);
+      jumpCam=mix(jumpCam,reduced?0:pose.height*.39-pose.crouch*.073,10,dt);
+      stepPhase+=travel*dt/(1.48+2.04*speedCam)*4*PI;
+      const targetZoom=zoom+.32*speedCam;
+      let length=targetZoom;
+      for(let d=.12;d<targetZoom;d+=.12)if(hit(room,targetX+d*sx,targetZ+d*sz,.13,true)){length=max(.18,d-.16);break}
       camDist=min(length,mix(camDist,length,7,dt));
       hero.visible=true;
       shadow.visible=hero.visible;
       const close=max(0,1-camDist/3.6);
-      const cy=camY+1.51+close*.49;
+      const bob=reduced?0:sin(stepPhase)*.012*min(1,travel/2)*(1-pose.air);
+      const cy=camY+1.51+close*.49+jumpCam+bob;
       portraitMix=mix(portraitMix,portrait?1:0,portrait?6.8:9,dt);
       const blend=portraitMix,inv=1-blend;
       // The head centre is slightly in front of the root in the rest stance.
       const fx=targetX-.058*sin(heading)*blend,fz=targetZ-.058*cos(heading)*blend;
       const radius=Math.min(1.16,Math.max(.34,length-.028));
-      const fovWide=innerWidth<innerHeight?66:55;
+      const fovWide=(innerWidth<innerHeight?66:55)+3.75*speedCam;
       const tight=2*Math.atan((innerWidth<innerHeight?.395:.275)/radius)*180/PI;
       const lens=inv*fovWide+blend*tight;
       if(Math.abs(lens-camera.fov)>.01){camera.fov=lens;camera.updateProjectionMatrix()}
@@ -344,13 +403,17 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeMenus);
     place(-1,1,17.5,0);
     missions=installMissions({
-      T,scene,plan,hero,camera,release,closeMenus,stopRoute,place,openPortfolio:panel,notify,
+      T,scene,plan,hero,camera,getRooms,release,closeMenus,stopRoute,place,openPortfolio:panel,notify,
       blocked:()=>busy||paused,
       aim:([x,z])=>{look=atan2(pos.x-x,pos.z-z);tilt=.20},
       walkTo:([x,z])=>{
-        if(busy||paused||room>=0)return;
+        if(busy||paused)return;
         follow();stopRoute();release();touchTime=0;
-        route=plan.path(pos.x,pos.z,x,z);
+        if(room>=0){
+          // Both pickup spots have clear sight lines from the gallery door.
+          if(!plan.line(room,pos.x,pos.z,x,z,.31))place(room,...spawns[room],0,true);
+          route=[[x,z]]
+        }else route=plan.path(pos.x,pos.z,x,z);
         if(!route.length)notify('Move away from the obstacle and try again.')
       }
     });
@@ -362,6 +425,10 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
       if(paused||busy||winDialogOpen()||e.altKey||e.ctrlKey||e.metaKey)return;
       const k=e.key.toLowerCase();
       if(missions.keypress(e,k))return;
+      if(k===' '){
+        if(e.target?.tagName==='BUTTON'&&e.target.matches(':focus-visible')&&!keys.size)return;
+        e.preventDefault();if(!e.repeat)jump();return
+      }
       if(e.target?.type==='range'&&k.startsWith('arrow'))return;
       if(!['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','q','r','shift','e','m','escape','c','v'].includes(k))return;
       e.preventDefault();if(e.repeat)return;keys.add(k);
@@ -384,6 +451,7 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     const points=new Map();
     domEl.oncontextmenu=e=>e.preventDefault();
     domEl.onpointerdown=e=>{
+      if(missions.riding())return;
       closeMenus();domEl.setPointerCapture(e.pointerId);points.set(e.pointerId,{x:e.clientX,y:e.clientY,len:0})
     };
     domEl.onpointermove=e=>{
@@ -422,6 +490,7 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     stick.onpointerdown=e=>{closeMenus();stickID=e.pointerId;stick.setPointerCapture(stickID);joystick(e)};
     stick.onpointermove=joystick;
     stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(e.pointerId===stickID){joyX=joyY=0;stickID=null;$('nub').style.transform=''}};
+    $('jump').onclick=jump;
     $('sprint').onclick=()=>{$('sprint').setAttribute('aria-pressed',String(sprint=!sprint))}
   }
   function vehicleStep(v,mult,dt){
@@ -430,7 +499,7 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     let speed=v.baseSpeed*mult;
     if(side<2.6&&ahead>.05)speed=min(speed,max(0,(ahead-4.8)*1.85));
     v.speed=mix(v.speed,speed,speed<v.speed?16:3,dt);
-    v.mesh.visible=side>1.44||abs(ahead)>3.3;
+    v.mesh.visible=(side>1.44||abs(ahead)>3.3)&&!(missions.driving()&&abs(p.z-82)<9);
     return v.speed*dt*v.dir
   }
   return {init,resize,vehicleStep,overview,isOverview:()=>overviewMode,suspended:()=>paused||missions?.opened(),showPerson(p){
@@ -441,6 +510,12 @@ function installPlayer({T,plan,scene,pedestrians,vehicles,camera,renderer,domEl,
     const u=clamp((px*dx+pz*dz)/max(.01,dx*dx+dz*dz),0,1);
     return hypot(px-u*dx,pz-u*dz)>.68+u*.27 && hypot(px-dx,pz-dz)>1.9
   },update(dt,time){
+    if(missions.riding()){
+      cast.visible=hero.visible=shadow.visible=false;
+      missions.pilot(dt,time,...updateInput(true));
+      if(renderer.software)renderer.adjustDetail(true,time);
+      return
+    }
     step(Math.max(.0001,dt),time);
     missions.tick(dt,time,yaw,hypot(vx,vz)>.02,busy||portrait||overviewMode||!places.hidden||!settings.hidden);
     hud(time);

@@ -119,3 +119,57 @@ body.outside-quest #glass :is(#markers,#prompt){display:none!important}
 }
 @media(max-height:490px){#questTrack,#questButton{top:63px}#questPop{bottom:12px}#questPage{padding:15px}.q-pads{width:40dvh;gap:6px;margin:10px auto}.q-intro,#qHint,.q-row{margin-top:10px}}
 @media(prefers-reduced-motion:reduce){#questPanel[open],.q-burst i{animation:none}#questPanel .q-pads button,#questPanel .q-card{transition:none}}
+
+/* Seven missions share one board. Compact rows keep the earlier games in reach. */
+@media(min-width:790px){
+ #questPanel.board{width:min(950px,calc(100vw - 40px))}
+ .board #questPage{padding:20px 24px}
+ .board .q-meter{margin:14px 0}
+ .board .q-cards{grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+ #questPanel .q-card{padding:13px 15px 11px;grid-column:span 2}
+ .board .q-card p{font-size:13px;line-height:1.36;margin-bottom:10px}
+ .board .q-card .q-illustration{height:52px}
+ .board .quest-art{width:52px;height:52px}
+ #questPanel .q-card:nth-child(n+4){grid-column:span 3;display:grid;grid-template-columns:62px 1fr;align-items:center}
+ .q-card:nth-child(n+4) .q-illustration{grid-row:1/4}
+ .q-card:nth-child(n+4) .q-start{grid-column:1/3;padding-top:6px}
+ .q-card:nth-child(n+4) h3{font-size:18px;margin:3px 0 5px}
+ .q-card:nth-child(n+4) .q-reward{font-size:11px;right:9px;top:9px}
+ .board .q-foot{margin-top:13px}
+}
+@media(max-width:395px){
+ #questPanel .q-card small{font-size:8px;letter-spacing:.32px}
+ #questPanel .q-card{grid-template-columns:42px 1fr}
+ #questPanel .q-reward{font-size:9px;top:6px}
+ .q-reward svg{width:11px;height:11px}
+}
+#rideHUD{display:none;position:fixed;inset:0;z-index:34;pointer-events:none;color:#fff;font-family:Arial,sans-serif}
+body.riding #rideHUD{display:block}
+body.riding #glass :is(#location,#markers,#mapButton,#hints,#actions,#message,#prompt,#sprint,#jump){display:none!important}
+body.riding #questTrack{top:22px;z-index:37}
+#speedPanel,#rideHelp,#ridePoints{position:absolute;background:#091622ed;border:1px solid #ffffff36;border-radius:13px;box-shadow:0 5px 17px #01071240;padding:12px 16px}
+#speedPanel{bottom:24px;right:26px;min-width:142px;display:grid;gap:4px}
+#speedPanel small{font:bold 10px monospace;letter-spacing:1px;text-transform:uppercase;color:#8afce4}
+#speedPanel b{font:italic 800 50px/1 Arial,sans-serif;letter-spacing:-2px;font-variant-numeric:tabular-nums}
+#rideTime{font:14px monospace;border-top:1px solid #ffffff38;padding-top:7px}
+#ridePoints{top:22px;right:26px;font:bold 14px monospace}
+#rideHelp{bottom:24px;left:50%;transform:translateX(-50%);font-size:13px;white-space:nowrap}
+#rideHelp b{color:#a4f5ec}
+#jump{position:absolute;right:21px;bottom:106px;height:56px;width:66px;font-weight:bold;font-size:13px;background:#0b1d2adb;border:1px solid #ffffff5c;border-radius:23px;color:#fff}
+@media(max-width:820px),(pointer:coarse){
+ body.riding #questTrack{top:12px}
+ #ridePoints{top:79px;left:12px;right:auto;padding:8px 11px;font-size:12px}
+ #rideHelp{left:auto;right:12px;transform:none;bottom:13px;font-size:11px;padding:9px 10px;max-width:calc(100vw - 154px);white-space:normal}
+ #speedPanel{bottom:67px;right:12px;min-width:98px;padding:9px}
+ #speedPanel b{font-size:34px}
+ #jump{bottom:99px}
+}
+@media(max-height:460px){
+ #speedPanel{bottom:12px}
+ #rideHelp{left:50%;right:auto;transform:translateX(-50%);max-width:50vw}
+ .riding #questPop{bottom:57px}
+}
+@media(max-width:350px){
+ #questTrack #questRun{padding:10px 6px}
+ #questRun svg{display:none}
+}

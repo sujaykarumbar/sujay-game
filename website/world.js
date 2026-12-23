@@ -20,8 +20,8 @@ function cityPlan(){
   box(-1,1+8.9*Math.cos(t),1+8.9*Math.sin(t),.8+1.4*Math.abs(Math.sin(t)),.8+1.4*Math.abs(Math.cos(t)),false)
  }
  for(const [x,z] of [[-13,-13],[-8,-14],[-14,-7],[15,-13],[10,-14],[16,-7],[-13,15],[-8,16],[-14,9],[15,15],[10,16],[16,9],[-11,-10],[12,-10],[-11,11],[12,11],[-18,-18],[20,-18],[-18,20],[20,20]])disk(-1,x,z,.46);
- for(let z=-98;z<=98;z+=22){disk(-1,43.2,z,.24);disk(-1,76.8,z,.24)}
- for(let z=-95;z<=95;z+=18)if(Math.abs(z+80)>9&&Math.abs(z+26)>11&&Math.abs(z-28)>9){disk(-1,40.5,z,.48);disk(-1,79.5,z+6,.48)}
+ for(let z=-98;z<=98;z+=22){if(Math.abs(z-82)<7)continue;disk(-1,43.2,z,.24);disk(-1,76.8,z,.24)}
+ for(let z=-95;z<=95;z+=18)if(Math.abs(z+80)>9&&Math.abs(z+26)>11&&Math.abs(z-28)>9&&Math.abs(z-82)>9){disk(-1,40.5,z,.48);disk(-1,79.5,z+6,.48)}
  for(const a of [[-2,.2,7,2],[.5,-2.1,1.8,4.4],[-2.5,-2.4,3.8,2],[-7.5,-5.5,4,1.5],[7.5,-2.2,3.6,3.4],[5.5,5.5,6.5,1.9]])box(0,...a,false);
  disk(1,0,0,2.14);
  for(let i=0;i<12;i++)disk(1,12.6*Math.cos(i*Math.PI/6),12.6*Math.sin(i*Math.PI/6),.69);

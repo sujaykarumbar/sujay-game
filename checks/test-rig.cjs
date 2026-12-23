@@ -9,6 +9,7 @@ T.GLTFLoader.prototype.load=function(url,cb,progress,onError){
   const bytes=fs.readFileSync(url);
   this.parse(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'',g=>{model=g;cb(g);test()},e=>{onError(e);process.exitCode=1})
 };
+const jumpPose=new Function(fs.readFileSync('character.js','utf8')+';return jumpPose')();
 const actor=makeSujay(T);
 function test(){
   assert.equal(actor.root.userData.model,'ready');
@@ -51,5 +52,17 @@ function test(){
     assert(Math.max(...top)<2 && Math.min(...top)>1.42);
     if(speed)assert(Math.max(...reach)-Math.min(...reach)>.38);
   }
-  console.log('720 poses, all 4 clips, CPU skinning matches Three.js on sampled vertices')
+  for(const speed of [0,1.56,5.25]){
+    for(let j=0;j<100;j++){
+      const pose=jumpPose(j/60);
+      actor.root.position.y=pose.height;
+      actor.animate(speed,1/60,j/60,Math.sin(j/8),pose);
+      actor.root.updateMatrixWorld(true);
+      const bottom=limits(boot)[0],top=limits(hair)[1];
+      assert(bottom>-.085&&top<3.06&&top>1.25,[speed,j,bottom,top].join('/'));
+      if(j===32)assert(bottom>.8&&top>2.27);
+      if(j===99)assert.equal(pose.height,0)
+    }
+  }
+  console.log('720 locomotion and 300 jump poses, all 4 clips, CPU skinning matches Three.js on sampled vertices')
 }

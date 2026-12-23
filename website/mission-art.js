@@ -1,6 +1,6 @@
 'use strict';
 // Shared geometry stays in the city scene. Nothing adds collision obstacles.
-function missionArt(T,scene,plan,hero){
+function missionArt(T,scene,plan,hero,getRooms){
  const group=(parent)=>{const g=new T.Group();parent.add(g);return g};
  const base=group(scene),race=group(base),search=group(base),drop=group(base);
  const mesh=(p,geo,color,x=0,y=0,z=0)=>{
@@ -67,7 +67,25 @@ function missionArt(T,scene,plan,hero){
  const sparks=group(hero);
  const stars=Array.from({length:13},(_,i)=>mesh(sparks,new T.OctahedronGeometry(.036),i%2?'#ffce66':'#fff7d2'));
  stars.forEach(m=>{m.userData.actor=true});
+ const collectible=new T.Group(),usb=group(collectible);
+ ring(collectible,.77,.055,'#caee72',.031);
+ ring(collectible,.86,.023,'#f2ffbd',.031);
+ box(usb,0,0,0,.35,.56,.138,'#9cdf35');
+ box(usb,0,.334,0,.25,.19,.089,'#e0efe5');
+ for(const d of [-1,1]){
+   box(usb,d*.06,.374,0,.038,.036,.094,'#122327');
+   box(usb,0,-.047,d*.071,.26,.29,.018,'#153538');
+   box(usb,0,-.048,d*.082,.14,.04,.018,'#c7ff7a')
+ }
+ let tier=0;
  function refresh(r){
+   collectible.removeFromParent?.();
+   if(collectible.parent)collectible.parent.remove(collectible);
+   if(r?.id===6&&!r.finished){
+     const [x,z]=r.drives[r.step];
+     collectible.position.set(x,plan.ground(r.step,x,z),z);
+     getRooms()[r.step].scene.add(collectible)
+   }
    base.visible=!!r&&r.id<2&&!r.finished;
    race.visible=r?.id===0;search.visible=r?.id===1&&!r.step;drop.visible=r?.id===1&&!!r.step;
    if(!base.visible)return;
@@ -81,7 +99,15 @@ function missionArt(T,scene,plan,hero){
    }
  }
  function tick(t,camera,bonus){
-   sparks.visible=bonus;
+   if(collectible.parent){
+     usb.position.y=1.04+Math.sin(t*2.9)*.11;
+     usb.rotation.set(-.16,t*1.61,.32)
+   }
+   if(tier!==bonus){
+     tier=bonus;
+     stars.forEach((m,i)=>m.material.color.setHex(tier===2?[0xa2f2ff,0x8179ff,0xffc8f2,0xeefcff][i%4]:i%2?0xffce66:0xfff7d2))
+   }
+   sparks.visible=!!bonus;
    if(bonus)stars.forEach((m,i)=>{
      const phase=(t*.73+i/13)%1,angle=phase*2.7+i*2.38;
      m.position.set(.48*Math.sin(angle),.08+.91*phase,.18+Math.cos(angle)*.44);

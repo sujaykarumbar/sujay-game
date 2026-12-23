@@ -497,7 +497,7 @@
 .chip-btn{font-size:12px}.hud-dock .dock-row:last-child button{font-size:14px;padding:9px 16px}
 @media(max-width:1000px),(max-height:560px){.dock-row{justify-content:start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;max-width:100%}.dock-row>*{flex-shrink:0}.hud-dock,.interior-dock{padding:10px;bottom:10px}.interior-top{flex-direction:column;gap:6px}.interior-actions{flex-wrap:wrap;gap:5px}.interior-desc,.hud-subtitle{display:none}.hud-header{max-width:62vw}.interior-card{padding:10px}.interior-title{font-size:15px}.icon-btn{font-size:11px;padding:8px}.chip-btn{white-space:nowrap}}
 </style>
-<link rel="stylesheet" href="game.css"><script src="world.js"></script><script src="GLTF128.js"></script><script src="character.js"></script><script src="catalog.js"></script><script src="displays.js"></script><link rel="stylesheet" href="missions.css"><script src="quests.js"></script><script src="mission-art.js"></script><script src="missions.js"></script><script src="play.js"></script></head>
+<link rel="stylesheet" href="game.css"><script src="world.js"></script><script src="GLTF128.js"></script><script src="character.js"></script><script src="catalog.js"></script><script src="displays.js"></script><link rel="stylesheet" href="missions.css"><script src="quests.js"></script><script src="mission-art.js"></script><script src="rides.js"></script><script src="missions.js"></script><script src="play.js"></script></head>
 <body><script>window.addEventListener('error',()=>{const loader=document.querySelector('#loader');if(loader&&!loader.classList.contains('hidden')){loader.innerHTML='<p>City unavailable. Enable WebGL or use Portfolio above.</p>';}})</script>
   <div id="loader">
     <div class="loader-ring"></div>
@@ -524,7 +524,7 @@
     <div id="trip" class="panel" hidden><strong id="routeText"></strong><button id="cancelRoute">Cancel</button></div>
     <aside id="finder" hidden class="panel"><div class="heading"><b>Destinations</b><button aria-label="Close destinations" data-close>×</button></div><p>Choose a room to run there. Move at any time to take control.</p><div id="routes"></div><p id="count"></p></aside>
     <aside id="settings" hidden class="panel"><div class="heading"><b>City settings</b><button aria-label="Close settings" data-close>×</button></div><div id="controls"></div><button id="follow" class="way">Follow character</button><button id="resetSpawn">Return to Central Park</button></aside>
-    <div id="touch"><button id="stick" aria-label="Drag to move"><span id="nub"></span></button><button id="sprint" aria-pressed="false">Run</button></div>
+    <div id="touch"><button id="stick" aria-label="Drag to move"><span id="nub"></span></button><button id="jump" aria-keyshortcuts="Space">Jump</button><button id="sprint" aria-pressed="false">Run</button></div>
   </div>
 <div id="scene-fade"></div>
   <div hidden class="legacy"><span id="stat-cars"></span><span id="stat-buildings"></span><span id="stat-fps"></span></div>
@@ -1781,6 +1781,7 @@
 
       // Add streetlamps along main avenues & riverside promenade
       for (let z = -98; z <= 98; z += 22) {
+        if(Math.abs(z-82)<7)continue;
         addStreetLamp(43.2, z);
         addStreetLamp(76.8, z);
       }
@@ -2472,7 +2473,7 @@
       let isDragging = false, dragButton = 0, lastX = 0, lastY = 0;
       const domEl = renderer.domElement;
       domEl.style.touchAction='none';
-      const movement=installPlayer({T:THREE,plan,scene,pedestrians,vehicles,camera,renderer,domEl,camState,
+      const movement=installPlayer({T:THREE,plan,scene,sunLight,pedestrians,vehicles,camera,renderer,domEl,camState,
         setRoom:i=>{activeInteriorIdx=i},setView:enabled=>{if(!enabled&&autoRotate)btnAutoRotate.click()},getRooms:()=>interiors});
       window.addEventListener('resize',()=>movement.resize());
       // 12. HUD INTERACTION WIRING

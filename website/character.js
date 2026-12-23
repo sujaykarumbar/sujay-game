@@ -1,3 +1,12 @@
+// The root follows a ballistic arc. Preload and impact compression are skeletal.
+function jumpPose(seconds){
+  const elapsed=seconds-.12,flight=.84;
+  const t=Math.max(0,Math.min(1,elapsed/flight));
+  const landing=seconds-.96;
+  const crouch=elapsed<0?.68*Math.sin(Math.PI*seconds/.12):
+    landing>0&&landing<.24?Math.sin(Math.PI*Math.pow(landing/.24,.66)):0;
+  return {height:4.2*flight*t*(1-t),air:Math.sin(Math.PI*t),crouch,phase:t}
+}
 // The same in-place rig is used in the city and every gallery.
 function makeSujay(T) {
   if(!T.GLTFLoader)return makeFallback(T);
@@ -10,14 +19,27 @@ function makeSujay(T) {
     const button=document.getElementById('portraitView');
     if(button)button.title=state==='loading'?'Loading 3D character…':state==='ready'?'View Sujay · V':'View lightweight character · V';
   }
-  function animate(speed,dt,time,turn){
-    if(!mixer){spare.animate(speed,dt,time,turn);return}
+  const joints=new Map(),offset=new T.Quaternion(),angle=new T.Euler();
+  let accel=0,glance=0;
+  function bend(name,x=0,y=0,z=0){
+    const joint=joints.get(name);if(!joint)return;
+    const {bone,base}=joint;
+    base.copy(bone.quaternion);
+    bone.quaternion.multiply(offset.setFromEuler(angle.set(x,y,z)))
+  }
+  function animate(speed,dt,time,turn,pose={}){
+    if(!mixer){spare.animate(speed,dt,time,turn,pose);return}
+    const {air=0,crouch=0,phase:flight=0}=pose;
+    const impulse=Math.max(-1,Math.min(1,(speed-rate)*.85));
+    accel+=(impulse-accel)*(1-Math.exp(-dt*7));
+    glance+=((turn||0)*.35-glance)*(1-Math.exp(-dt*14));
     // Keep all three locomotion actions on the same contact phase. The original
     // footfalls follow distance, so changing from a walk to a run keeps cadence.
     rate+=(speed-rate)*(1-Math.exp(-dt*(speed>rate?17:22)));
     bank+=((turn||0)*Math.min(rate,5)*.028-bank)*(1-Math.exp(-dt*9));
     const moving=smooth(rate,.025,1.06),jog=smooth(rate,1.76,3.38),run=smooth(rate,3.37,5.18);
-    const weights=[1-moving,moving-jog,jog-run,run];
+    const gait=1-smooth(air,0,.68)*.97;
+    const weights=[1-moving*gait,(moving-jog)*gait,(jog-run)*gait,run*gait];
     const stride=1.48+(2.42-1.48)*jog+(3.52-2.42)*run;
     phase=(phase+dt*(.62*rate+.38*speed)/stride)%1;
     breath=(breath+dt/4.6)%1;
@@ -25,8 +47,24 @@ function makeSujay(T) {
       action.time=(i?phase:breath)*action.getClip().duration;
       action.setEffectiveWeight(weights[i]);
     });
-    rig.rotation.z=bank;
+    // Restore the sampled local rotations before the mixer reuses unchanged tracks.
+    for(const {bone,base} of joints.values())bone.quaternion.copy(base);
     mixer.update(0);
+    const lean=accel*.13+crouch*.26+air*.144;
+    rig.position.y=-.081*crouch*crouch;
+    bend('spine03',lean*.64,glance*.29,-bank*.66);
+    bend('spine01',lean*.36,glance*.2,-bank*.38);
+    bend('head',-lean*.65+.011*Math.sin(breath*4*Math.PI),glance*.74,bank*.51);
+    for(const side of ['L','R']){
+      const s=side==='L'?1:-1;
+      const tuck=air*(.61+.26*s+.13*Math.cos(flight*Math.PI));
+      const knee=air*(1.04-.24*s);
+      bend('upperleg01'+side,-tuck-.44*crouch);
+      bend('lowerleg01'+side,knee+.88*crouch);
+      bend('foot'+side,tuck-knee-.44*crouch+.24*air);
+      bend('upperarm01'+side,s*air*.51+.26*crouch,.025*s*accel,s*air*.25);
+      bend('lowerarm01'+side,-.48*air-.19*crouch)
+    }
   }
   function ready(gltf){
     const model=gltf.scene;
@@ -53,6 +91,10 @@ function makeSujay(T) {
       action.play();action.paused=true;return action
     });
     rig=model;mixer=next;clips=actions;
+    model.traverse(bone=>{
+      if(bone.isBone&&/^(spine03|spine01|head|(?:upperleg01|lowerleg01|foot|upperarm01|lowerarm01)[LR])$/.test(bone.name))
+        joints.set(bone.name,{bone,base:bone.quaternion.clone()})
+    });
     animate(0,0,0,0);
     root.add(rig);root.remove(spare.root);
     const resources=new Set();
@@ -193,7 +235,8 @@ function makeFallback(T) {
   }
   let blend=0,run=0,phase=0;
   const smooth=x=>x*x*(3-2*x),damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*dt));
-  function animate(speed,dt,t,turn){
+  function animate(speed,dt,t,turn,pose={}){
+    const {air=0,crouch=0}=pose;
     blend=damp(blend,min(1,speed/1.48),14,dt);
     run=damp(run,min(1,max(0,(speed-2.1)/2.15)),9,dt);
     // Derive the cycle from distance travelled to keep the planted foot still.
@@ -206,6 +249,8 @@ function makeFallback(T) {
     body.rotation.y=-.092*blend*sin(cycle)+sway*1.4;
     chest.rotation.set(-.018-.052*blend-.22*run+.006*breath,.184*blend*sin(cycle)-2*sway,.008*breath-.024*swing*blend+turn*.096);
     chest.scale.y=1+.004*breath;
+    chest.rotation.x-=crouch*.22+air*.11;
+    body.position.y-=.066*crouch*crouch;
     head.rotation.set(-chest.rotation.x*.82+.014*sin(t*1.7),-chest.rotation.y*.52+turn*.23+.046*sin(t*.93)*(1-blend),-chest.rotation.z*.55);
     limbs.forEach(({s,shoulder,elbow,thigh,shin,foot,palm})=>{
       const u=(phase+(s<0?.5:0))%1, stance=u<contact, a=stance?u/contact:(u-contact)/(1-contact);
@@ -213,7 +258,7 @@ function makeFallback(T) {
       const extent=stride*contact*.5;
       const z=blend*extent*(stance?(2*a-1):(1-2*smooth(a)))+.015;
       const toe=stance?smooth(max(0,(a-.67)/.33)):(1-smooth(min(1,a*3.8)));
-      const lift=blend*((.115+.253*run)*arc+.047*toe);
+      const lift=blend*((.115+.253*run)*arc+.047*toe)+air*(.24+s*.085);
       const y=body.position.y-.004-.09-lift;
       const l1=.438,l2=.43,d=min(.867,max(.1,Math.hypot(y,z)));
       const knee=Math.acos((d*d-l1*l1-l2*l2)/(2*l1*l2));
@@ -223,7 +268,7 @@ function makeFallback(T) {
       foot.rotation.x=-thighAngle+knee+blend*(stance?.11*Math.exp(-a*8)-.29*toe:-.29*toe-(.19+.49*run)*sin(tau*a)*Math.sin(PI*a)+.105*smooth(a));
       foot.rotation.y=-s*.065;
       const arm=sin(tau*(u-contact*.5-.016));
-      shoulder.rotation.set(-.122+blend*(arm*(.378+.32*run)-.19*run)+.015*breath,0,s*(.102+.037*blend));
+      shoulder.rotation.set(-.122+s*.57*air+blend*(arm*(.378+.32*run)-.19*run)+.015*breath,0,s*(.102+.037*blend));
       elbow.rotation.set(.24+blend*(.2+.85*run+.115*arm),s*.15,0);
       palm.rotation.x=.08-.16*run+.06*blend*arm;
       palm.rotation.z=s*(.084+.026*breath+.09*blend);

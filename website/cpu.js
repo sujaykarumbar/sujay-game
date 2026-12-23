@@ -14,6 +14,7 @@ function softwareRenderer(){
  function setSize(w,h){let r=Math.min(1,Math.sqrt((moving?265000:790000)/(w*h)));W=domElement.width=Math.floor(w*r);H=domElement.height=Math.floor(h*r);domElement.style.cssText='width:100%;height:100%;touch-action:none';frame=ctx.createImageData(W,H);depth=new Float32Array(W*H)}
  function texture(t){
   let im=t?.image;if(!im||!im.width)return null;
+  if(t.userData?.animatedShadow)return im.getContext('2d').getImageData(0,0,im.width,im.height).data;
   if(!maps.has(im)){const dim=t.flipY===false?1024:512;let c=document.createElement('canvas');c.width=c.height=dim;let g=c.getContext('2d');g.drawImage(im,0,0,dim,dim);maps.set(im,g.getImageData(0,0,dim,dim).data)}
   return maps.get(im)
  }
@@ -54,11 +55,11 @@ function softwareRenderer(){
    if(!o.isMesh||(!o.userData.actor&&!fr.intersectsObject(o)))return;
    if(o.isSkinnedMesh && o.name==='Curls' && o.getWorldPosition(tmpPos).distanceToSquared(camera.position)>6.2)return;
    const isShadow=!!o.userData.shadow;const g=o.geometry,m=Array.isArray(o.material)?o.material[0]:o.material;
-   if(!m?.color||m.opacity<.38||!g.attributes.position)return;
+   if(!m?.color||(!isShadow&&m.opacity<.38)||!g.attributes.position)return;
    const mat=o.isSkinnedMesh?vp.elements:mv.multiplyMatrices(vp,o.matrixWorld).elements,p=o.isSkinnedMesh?skinnedPositions(o,g):g.attributes.position.array,uv=g.attributes.uv?.array,idx=g.index?.array,n=idx?idx.length:p.length/3;
    if(!inside&&!o.userData.actor&&g.boundingSphere.radius*H<mat[15]*(moving?4.2:2.5))return;
    if(pts.length<p.length*2+60)pts=new Float32Array(p.length*2+60);
-   const t=m.map,tex=uv&&texture(t),em=texture(m.emissiveMap),a=pts,dim=t?.flipY===false?1024:512,mask=dim-1;
+   const t=m.map,tex=uv&&texture(t),em=texture(m.emissiveMap),a=pts,dim=t?.userData?.animatedShadow?256:t?.flipY===false?1024:512,mask=dim-1;
    const color=g.attributes.color?.array;
    let tint;
    if(o.isSkinnedMesh && color)tint=o.userData.tint??=color.map(x=>Math.pow(x,.454545));

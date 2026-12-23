@@ -12,12 +12,17 @@ Choose **Missions** or press **J**. Select any card to jump to its starting loca
 
 | Mission | How to play | First completion |
 | --- | --- | --- |
+| SafeDrive Sprint | Drive across South Bridge. Use A/D to steer, W to speed up and S to brake. Pass five of seven gates. | 250 XP |
+| Drone Rush | Fly over the river with A/D to steer and W/S to climb and descend. Pass five of seven rings. | 250 XP |
+| Vault Run | Find the green USB in each of the six galleries. Approach it to collect it and move to the next room. | 300 XP |
 | Fountain Rush | Cross nine gold gates around the fountain. The clock starts on movement and counts game time. Gold takes 25 seconds or less, silver takes up to 40 seconds. | 150 XP |
 | CampusFind | Look for a mint screen with a lightning bolt, then take the laptop to the drop box outside Cinema Café. | 200 XP |
 | Client Match | Read three sample briefs and choose the corresponding WebMorph sites with a tap or keys 1–3. | 150 XP |
 | Signal Sync | Follow the flashing pads with a tap or keys 1–4. Use Show pattern to watch again. | 200 XP |
 
-Use Run on the outdoor mission banner for help reaching the next checkpoint or laptop. Optional sound cues are off by default. Replays can improve your best time. Completed missions, the best lap and preferences are saved in this browser on this domain when local storage is available. Collect 700 XP to unlock the gold trail, then toggle it from the board.
+In vehicle missions, move to start and release the controls to cruise. The arrow keys and touch joystick work too. Align or Space guides you through the next checkpoint for a two-second penalty. Taking manual control cancels that assist. Press J or Escape to pause. These are guided courses with steering along a fixed route. Free roam is on foot.
+
+Use Run on the outdoor mission banner for help reaching the next checkpoint or laptop. In Vault Run, Find guides the character to the drive. If an obstacle blocks the path, guidance starts again at the room entrance. Optional sound cues are off by default. Replays can improve your best time. Completed missions, the best lap and preferences are saved in this browser on this domain when local storage is available. Finish any four missions for the gold trail. Finish all seven for the prism trail and 1,500 XP. Toggle the trail from the board. Older four-mission saves still work.
 
 ## Run locally
 
@@ -40,7 +45,7 @@ The production branch is `main`. This site needs no tokens or environment variab
 ## Controls
 
 - Press V or choose Character to see the face. Drag to rotate. Press V again or start walking to return.
-- Walk with WASD or the arrow keys. Hold Shift to run.
+- Walk with WASD or the arrow keys. Hold Shift to run. Jump with Space or the Jump touch button.
 - Drag to look around, scroll to zoom and press C to center the camera.
 - Press M to select a room and run there. Movement cancels guidance.
 - Use E at a doorway to enter or near a museum exhibit to inspect it. Escape closes a panel or returns to the city from a room.
@@ -66,9 +71,11 @@ Edit catalog.js to change descriptions, artwork, technologies, external links an
 
 The agency cover photos and logo come from the corresponding public sujaykarumbar repositories. The Manoj Driving School cover is an original SVG. The six personal project covers are illustrations.
 
-The mission rules are in `website/quests.js`. The board, puzzles and rewards live in `website/missions.js`. `website/mission-art.js` builds the gates, laptops, drop box and trail in Three.js.
+The mission rules are in `website/quests.js`. The board, puzzles and rewards live in `website/missions.js`. `website/mission-art.js` builds the gates, laptops, drives, drop box and trails in Three.js. `website/rides.js` builds the coupe, drone and checkpoint courses and positions the follow camera.
 
 ## Local checks
+
+Run `node ../checks/test-expansion.cjs` from the website folder to check both courses, assistance, missed gates, all twelve possible USB positions and progress migration.
 
 Run `node ../checks/test-missions.cjs` from the website folder to check gate access, all possible laptop locations, randomized client requests and memory sequences, retries and saved rewards.
 
@@ -77,7 +84,7 @@ With Node.js 18 or later, run `node ../checks/verify.cjs` from the website folde
 
 ## Editing Sujay
 
-The website includes the finished, fully clothed character in assets/Sujay.glb. It contains a 28-joint skeleton and four looped actions. Idle uses a breathing cycle. Walk, run and sprint are retargeted from human motion recordings. The game blends these actions by distance and speed. The clips are in place because play.js moves the character through the world. Open assets/AVATAR-CREDITS.txt for source and licence details.
+The website includes the finished, fully clothed character in assets/Sujay.glb. It contains a 28-joint skeleton and four looped actions. Idle uses a breathing cycle. Walk, run and sprint are retargeted from human motion recordings. The game blends these actions by distance and speed. A procedural layer adds turn anticipation, acceleration lean, jump takeoff, airborne knee tuck and landing compression. The ground shadow follows the joints in daylight. Reduced motion settings limit camera bounce and speed zoom. The clips are in place because play.js moves the character through the world. Open assets/AVATAR-CREDITS.txt for source and licence details.
 
 The separate editing folder contains the packed Blender project. Open it in Blender 4.3 or later. Select the armature and open Dope Sheet, then Action Editor. Choose idle_Sujay, walk_Sujay, run_Sujay or sprint_Sujay. Set the timeline to the selected action range to preview the loop. Use the original GLB directly in web projects. If you re-export an edited character, keep the animation names idle, walk, run and sprint, an identity bind transform, forward along +Z and the soles at ground level. Preserve the skin and texture data.
 
