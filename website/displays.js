@@ -5,7 +5,7 @@ function displayLayout(){
  function board(i,route,p,x,y,z,w,angle=0,stand=false){
    rooms[i].push({i,route,...p,x,y,z,w,angle,stand})
  }
- board(0,'about',{name:'Sujay S G',art:'sujay.webp',title:'AI & Machine Learning',line:'WebMorph founder   /   India',portrait:true},-1.42,3.02,1.29,5.25);
+ board(0,'about',{name:'Sujay S G',art:'sujay.webp',title:'B.E. in Data Science',line:'WebMorph founder   /   India',portrait:true},-1.42,3.02,1.29,5.25);
  board(0,'journey',{name:'My journey',art:5,title:'Education',line:'Engineering   /   Research   /   Studio'},-8.2,2.18,.4,4.1,.54,true);
  board(0,'skills',{name:'My toolkit',art:0,title:'Skills',line:'Data science   /   Web   /   Mobile'},5.2,2.44,.21,3.75,-.65,true);
  [[-3.83,0,.33],[3.83,0,-.33],[-8.2,3.1,.83],[8.2,3.1,-.83],[-9.55,8,1.56],[9.55,8,-1.56]].forEach(([x,z,a],j)=>{

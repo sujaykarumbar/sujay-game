@@ -38,11 +38,11 @@ function skillCard(s){
 const pages={
  directory:()=>`<div class="link-set top-links">${out(personal,'Personal portfolio',true)}${out(studio,'WebMorph Studio')}${out(developer,'Developer portfolio')}</div><div class="browse-grid">${Object.entries(zones).slice(0,6).map(([id,[name,place]],i)=>`<button class="browse-item" data-zone="${id}"><span>0${i+1}</span><span><strong>${name}</strong><small>${place}</small></span></button>`).join('')}</div>`,
  about:()=>`<div class="bio"><img src="assets/sujay.webp" alt="Sujay S G"><div><h4>WebMorph founder · India</h4><h3>I’m Sujay S G.</h3>
- <p>I’m studying Artificial Intelligence and Machine Learning for my B.E. and building WebMorph, my digital studio. I also go by Sujay Karkera.</p>
+ <p>I’m pursuing a B.E. in Data Science and building WebMorph, my digital studio. I also go by Sujay Karkera.</p>
  <p>I like projects that start with a practical question. Can a phone help a fleet understand driving risk? Can a camera recognise a sign as someone makes it? Those questions led me to SafeDrive AI and SignBridge.</p>
  <div class="link-set">${out(personal,'Personal portfolio',true)}${out(developer,'Developer portfolio')}</div></div></div>
  <div class="link-set">${jump('journey','Education & journey')}${jump('projects','Browse projects')}${jump('contact','Get in touch')}</div>`,
- journey:()=>`<div class="story"><section><h4>Education</h4><h3>B.E. in Artificial Intelligence &amp; Machine Learning</h3><p>My engineering studies cover machine learning, statistics, databases and software development. I’m working towards a career in data science.</p></section>
+ journey:()=>`<div class="story"><section><h4>Education</h4><h3>B.E. in Data Science</h3><p>My studies cover statistics, databases and software development. I’m working towards a career in data science.</p></section>
  <section><h4>Applied research</h4><h3>Smart mobility and accessibility</h3><p>In my final-year project, I’m exploring driving risk with smartphone sensors and road images. In SignBridge, I’m working with live video and Indian Sign Language.</p>${jump('projects','View projects')}</section>
  <section><h4>Studio practice</h4><h3>From an idea to a working site</h3><p>At WebMorph I lead product engineering, from choosing the architecture to building the interface, integrating APIs and deploying the result.</p>${jump('agency','Explore WebMorph')}</section></div>`,
  projects:()=>collection('projects',projects)+`<div class="link-set">${out(github+'?tab=repositories','All repositories')}${out(personal,'Personal portfolio')}</div>`,
