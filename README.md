@@ -4,7 +4,7 @@
 
 [Play the portfolio](https://sujay-game.vercel.app) · [Import into Vercel](https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2Fsujaykarumbar%2Fsujay-game)
 
-Aurelia is a static Three.js portfolio. The character starts in Central Park. Six buildings lead to walkable interiors, with a brief fade at each entrance.
+Aurelia is a Three.js portfolio with a static solo game and an optional multiplayer server. The character starts in Central Park. Six buildings lead to walkable interiors, with a brief fade at each entrance.
 
 ## Free-roam driving
 
@@ -18,7 +18,39 @@ Choose **Drive car** or **Ride bike** near the top left of the screen. Sujay wal
 
 You can drive between all six buildings and across the bridges. Get out to walk inside or start a mission.
 
-## Optional missions
+## City expansion
+
+Press **P** or select **Phone** to open the game phone. It includes a GPS map, garage, missions, online racing, photo export, outfits, rewards, city settings, recruiter tour, SafeDrive lab, résumé and contact links. The résumé summarizes this portfolio and supports printing. WhatsApp opens a share link.
+
+- Choose a route on the map. Walk automatically on foot or drive using the route on the radar. Stop near an S marker to refuel and repair.
+- Choose a coupe, crossover, electric GT, roadster or superbike and a paint finish in Garage. These use variations of two underlying vehicle models. Press **V** in a vehicle to switch between cockpit and chase views. Hold Shift while moving for a bike wheelie or car drift.
+- Set time, rain, storms and graphics quality under City. The normal cycle takes 16 minutes. WebGL provides the full sky, wet materials, light pools and tyre effects. The CPU fallback uses simpler rendering.
+- Use **E** at a park bench to sit, then move or press E to stand. Jump while running to vault a low bench.
+- Open **Quick tour** to view five short sections without navigating the world. Try the adjustable SafeDrive game scoring formula in Data lab.
+
+Select **Phone → Missions** for 11 additional challenges. The seven classic missions retain their own saves, XP and trails. Completing three city challenges unlocks a gold badge on the instrument panel.
+
+| City challenge | Objective |
+| --- | --- |
+| Midnight Racer | Clear five gates on South Bridge in 17 seconds. |
+| SafeDrive AI | Navigate three stops with a safety score of at least 60. |
+| Stunt Master | Accelerate east up the bridge ramp and land a two-metre jump. |
+| Drone Rescue | Follow radar beacons with WASD, arrows or the joystick. |
+| Skyfall | Take the lift, explore the tower deck and press Space or Jump. Steer to the gold landing ring. |
+| Secret Island | Swim to the island relic and return to the dock. |
+| Code Hunter | Collect four tokens around the fountain. |
+| Lost in the City | Follow the clues to three buildings. Tap the objective for guidance. |
+| WebMorph CEO | Choose features and a launch plan for three studio clients. |
+| The Interview | Answer questions about data science, sensors and databases. |
+| Bridge League | Join the multiplayer starting grid and sprint across the bridge. |
+
+## Online play
+
+Choose **Phone → Online → Join public city** on two devices. One driver calls a race. The other joins before the countdown ends. Hold W or Gas on the grid. A Node WebSocket function at `/api/city` checks the start and five sectors and times the finish. Guests are non-colliding, with temporary driver IDs. The client sends preset gestures, game positions, speed, direction, cosmetic indices and race participation while connected. Leave the lobby to disconnect.
+
+Presence and scores are temporary. A regional runtime cache shares snapshots between server instances when available. Different instances may show delayed or partial results. A function restart or reconnect can change the temporary ID. The server limits a session to 16 sockets and the client draws up to five remote models of each type. Leaderboards are for casual play. No accounts, permanent score storage or third-party multiplayer credentials are required.
+
+## Classic missions
 
 Choose **Missions** or press **J**. Select any card to jump to its starting location. During a challenge, the mission banner or J opens the board. Choose Resume, End mission or Free roam. Navigating to a different building ends the current challenge. All six rooms and the portfolio navigation remain accessible without earning XP.
 
@@ -40,19 +72,19 @@ Use Run on the outdoor mission banner for help reaching the next checkpoint or l
 
 Clone this repository or extract the source ZIP. In the project directory run
 
-    cd website
+    npm ci
+    npm test
+    npm run dev
 
-    python -m http.server 8000
-
-On Windows you can use `py -m http.server 8000`. Visit http://localhost:8000/ in your browser. Serve the files over HTTP to allow textures and the city frame to share the same origin. No build step, npm install, API keys or database are needed.
+Use Node 22 or newer and visit http://localhost:4173/ for solo and multiplayer. For a static solo preview only, run `python -m http.server 8000 --directory website` and open http://localhost:8000/.
 
 ## Publish
 
 1. Import the `sujaykarumbar/sujay-game` GitHub repository into Vercel.
-2. Keep the project root at `./`. The included `vercel.json` selects Other and publishes only `website/`. Leave the build and install commands unset.
+2. Keep the project root at `./`. The included `vercel.json` selects Other, serves `website/` and keeps the Node function in `api/`. Use automatic dependency installation and Fluid compute.
 3. Choose Deploy and open the production URL. To test the model, press V, then start walking with W.
 
-The production branch is `main`. This site needs no tokens or environment variables. Other static hosts can serve the contents of the `website` directory directly. Keep its filenames and folder structure intact.
+The production branch is `main`. This site needs no tokens or environment variables. Other static hosts can serve the contents of the `website` directory for solo play only. Keep its filenames and folder structure intact.
 
 ## Controls
 

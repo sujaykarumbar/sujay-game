@@ -497,7 +497,7 @@
 .chip-btn{font-size:12px}.hud-dock .dock-row:last-child button{font-size:14px;padding:9px 16px}
 @media(max-width:1000px),(max-height:560px){.dock-row{justify-content:start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;max-width:100%}.dock-row>*{flex-shrink:0}.hud-dock,.interior-dock{padding:10px;bottom:10px}.interior-top{flex-direction:column;gap:6px}.interior-actions{flex-wrap:wrap;gap:5px}.interior-desc,.hud-subtitle{display:none}.hud-header{max-width:62vw}.interior-card{padding:10px}.interior-title{font-size:15px}.icon-btn{font-size:11px;padding:8px}.chip-btn{white-space:nowrap}}
 </style>
-<link rel="stylesheet" href="game.css"><script src="world.js"></script><script src="GLTF128.js"></script><script src="character.js"></script><script src="catalog.js"></script><script src="displays.js"></script><link rel="stylesheet" href="missions.css"><script src="quests.js"></script><script src="mission-art.js"></script><script src="rides.js"></script><script src="missions.js"></script><link rel="stylesheet" href="streets.css"><script src="streets.js"></script><script src="play.js"></script></head>
+<link rel="stylesheet" href="game.css"><script src="world.js"></script><script src="GLTF128.js"></script><script src="character.js"></script><script src="catalog.js"></script><script src="displays.js"></script><link rel="stylesheet" href="missions.css"><script src="quests.js"></script><script src="mission-art.js"></script><script src="rides.js"></script><script src="missions.js"></script><link rel="stylesheet" href="streets.css"><script src="streets.js"></script><link rel="stylesheet" href="cityplus.css"><script src="life.js"></script><script src="multiplayer.js"></script><script src="dispatch.js"></script><script src="phone.js"></script><script src="play.js"></script></head>
 <body><script>window.addEventListener('error',()=>{const loader=document.querySelector('#loader');if(loader&&!loader.classList.contains('hidden')){loader.innerHTML='<p>City unavailable. Enable WebGL or use Portfolio above.</p>';}})</script>
   <div id="loader">
     <div class="loader-ring"></div>
@@ -510,6 +510,10 @@
   <div id="glass">
     <div id="location" class="panel"><i class="loc"></i><div><small id="region">Aurelia Metropolis</small><strong id="district">Central Park</strong></div></div>
     <div id="markers"></div>
+    <div id="objective" class="panel" hidden><button id="guideJob"><b id="objectiveTitle"></b><span id="objectiveBody"></span></button><button id="jobPause" aria-label="Mission options">Ⅱ</button></div>
+    <div id="gpsLine" class="panel" hidden><b id="gpsText"></b><button id="gpsStop" aria-label="Cancel navigation">×</button></div>
+    <div id="connection" hidden></div>
+    <button id="serviceRide" class="action" hidden>Refuel &amp; repair</button>
     <div id="streetPicks" class="panel" aria-label="Free roam vehicles">
       <button id="takeCar" title="Walk to the nearest car and drive" aria-label="Drive car">
        <svg viewBox="0 0 32 22" aria-hidden="true"><path d="M4 10 7 4Q8 2 11 2H21Q24 2 25 4L28 10M4 10Q16 8 28 10L30 13V18H2V13ZM5 13H9M23 13H27M13 16H19M4 18V20H8V18M24 18V20H28V18M5 9 2 7M27 9 30 7"/></svg>
@@ -521,13 +525,13 @@
       </button>
     </div>
     <section id="streetHUD" aria-label="Free roam driving">
-      <div id="streetMenu"><button id="rearView" aria-pressed="false">Rear view</button><button id="getOut" class="action" aria-keyshortcuts="f">Exit car</button></div>
-      <div id="roadMeter" class="panel"><div><span id="driveType"></span><span id="roadGear">N</span></div>
+      <div id="streetMenu"><button class="panel" id="cockpit" aria-keyshortcuts="v">Cockpit</button><button id="rearView" aria-pressed="false">Rear view</button><button id="getOut" class="action" aria-keyshortcuts="f">Exit car</button></div>
+      <div id="roadMeter" class="panel"><div><span id="hoodBadge" hidden>★</span><span id="driveType"></span><span id="roadGear">N</span></div>
         <p><b id="roadSpeed">00</b> km/h</p><div class="tach"><i id="rpm"></i></div>
-        <div><strong id="streetState"></strong><span id="roadTrip">0 m</span></div>
+        <div><strong id="streetState"></strong><span id="roadTrip">0 m</span></div><small id="condition"></small>
       </div>
-      <div id="driveHints" class="panel"><kbd>W</kbd> Accelerate <kbd>S</kbd> Brake / Reverse <kbd>A D</kbd> Steer <kbd>Space</kbd> Handbrake <kbd>F</kbd> Exit</div>
-      <div id="pedals"><button id="reverse" aria-label="Hold to brake or reverse">Brake<br>/ Rev</button><button id="accelerate" aria-label="Hold to accelerate">Gas</button></div>
+      <div id="driveHints" class="panel"><kbd>W</kbd> Accelerate <kbd>S</kbd> Brake / Reverse <kbd>A D</kbd> Steer <kbd>V</kbd> View <kbd>Space</kbd> Brake <kbd>Shift</kbd> Stunt <kbd>F</kbd> Exit</div>
+      <div id="pedals"><button id="stunt">Drift</button><button id="reverse" aria-label="Hold to brake or reverse">Brake<br>/ Rev</button><button id="accelerate" aria-label="Hold to accelerate">Gas</button></div>
     </section>
     <div id="actions">
       <button id="portraitView" class="panel" aria-label="View character" aria-pressed="false" aria-keyshortcuts="v" title="View Sujay · V"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1M2 6V2h4m12 0h4v4"/></svg><span>Character</span></button>
@@ -935,6 +939,7 @@
       // 4. SKY DOME, SUN, MOON, STARS & LIGHTING
       // ============================================================
       const skyUniforms = {
+        lightDir:{value:new THREE.Vector3()},cloudTime:{value:0},overcast:{value:0},
         topColor: { value: new THREE.Color(0x2864a8) },
         horizonColor: { value: new THREE.Color(0xc5def5) },
         bottomColor: { value: new THREE.Color(0x8aa9c7) }
@@ -951,6 +956,13 @@
           }
         `,
         fragmentShader: `
+          uniform vec3 lightDir;
+          uniform float cloudTime,overcast;
+          float hash(vec2 v){vec3 p=fract(v.xyx*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+          float noise(vec2 p){
+            vec2 i=floor(p),u=fract(p);u=u*u*(3.-2.*u);
+            return mix(mix(hash(i),hash(i+vec2(1.,0.)),u.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),u.x),u.y);
+          }
           uniform vec3 topColor;
           uniform vec3 horizonColor;
           uniform vec3 bottomColor;
@@ -960,6 +972,15 @@
             vec3 col = h >= 0.0
               ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.55))
               : mix(horizonColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.45));
+            vec3 d=normalize(vWorldPosition-cameraPosition);
+            float glow=max(0.,dot(d,lightDir));
+            vec2 p=d.xz*1.95/max(.08,d.y+.11)+vec2(cloudTime*.012,cloudTime*.003);
+            float cloud=noise(p)*.53+noise(p*2.21)*.27+noise(p*5.24)*.13+noise(p*13.25)*.07;
+            float alpha=smoothstep(.54-overcast*.22,.76,cloud)*smoothstep(.00,.2,d.y);
+            float day=smoothstep(-.16,.08,lightDir.y);
+            col=mix(col,horizonColor*(.95+cloud*.31),alpha*.74);
+            col+=day*(pow(glow,12.)*.2+pow(glow,128.)*.66)*vec3(1.,.82,.56);
+            col=mix(col,vec3(.26,.34,.42)*(.23+.77*day)*(.53+cloud*.6),overcast*.83);
             gl_FragColor = vec4(col, 1.0);
           }
         `,
@@ -1104,11 +1125,10 @@
       // River embankment walls
       const embankMat = new THREE.MeshStandardMaterial({ color: 0x8d959e, roughness: 0.85, metalness: 0.08 });
       [44.8, 75.2].forEach((rx) => {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(2.4, 3.0, 900,1,1,50), embankMat);
-        wall.position.set(rx, -0.8, 0);
-        wall.receiveShadow = true;
-        wall.castShadow = true;
-        scene.add(wall);
+        for (const [a,b] of [[-450,-88],[-72,-35],[-17,20],[36,74],[90,450]]) {
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(2.4,3,b-a,1,1,Math.ceil((b-a)/8)),embankMat);
+          wall.position.set(rx,-.8,(a+b)/2);wall.receiveShadow=true;wall.castShadow=true;scene.add(wall);
+        }
       });
 
       // Helper for city block slab (sidewalk platform)
@@ -1129,6 +1149,7 @@
       const roadVMat = new THREE.MeshStandardMaterial({ map: roadVTex, roughness: 0.86, metalness: 0.06 });
       const intersectMat = new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.88, metalness: 0.05 });
 
+      const roadSurfaces=[intersectMat];
       const roadXs = [-80, -26, 28, 92];
       const roadZs = [-80, -26, 28, 82];
 
@@ -1140,7 +1161,7 @@
         leftRoad.rotation.x = -Math.PI / 2;
         leftRoad.position.set(-41, 0.02, rz);
         leftRoad.receiveShadow = true;
-        scene.add(leftRoad);
+        scene.add(leftRoad);roadSurfaces.push(leftRoad.material);
 
         const rightTex = roadHTex.clone();
         rightTex.repeat.set(4.5, 1); rightTex.needsUpdate = true;
@@ -1148,7 +1169,7 @@
         rightRoad.rotation.x = -Math.PI / 2;
         rightRoad.position.set(115, 0.02, rz);
         rightRoad.receiveShadow = true;
-        scene.add(rightRoad);
+        scene.add(rightRoad);roadSurfaces.push(rightRoad.material);
       });
 
       // Vertical roads (along Z)
@@ -1159,7 +1180,7 @@
         road.rotation.x = -Math.PI / 2;
         road.position.set(rx, 0.03, 0);
         road.receiveShadow = true;
-        scene.add(road);
+        scene.add(road);roadSurfaces.push(road.material);
       });
 
       // Intersections + zebra crosswalks
@@ -1199,7 +1220,7 @@
         surf.rotation.x = -Math.PI / 2;
         surf.position.set(60, 0.07, rz);
         surf.receiveShadow = true;
-        scene.add(surf);
+        scene.add(surf);roadSurfaces.push(surf.material);
 
         [-ROAD_W * 0.5 - 1.2, ROAD_W * 0.5 + 1.2].forEach((off) => {
           const rail = new THREE.Mesh(new THREE.BoxGeometry(34, 1.3, 0.6), embankMat);
@@ -1232,7 +1253,7 @@
         surf.rotation.x = -Math.PI / 2;
         surf.position.set(60, 0.12, rz);
         surf.receiveShadow = true;
-        group.add(surf);
+        group.add(surf);roadSurfaces.push(surf.material);
 
         // Two iconic H-pylons
         const towerXs = [45.5, 74.5];
@@ -2261,11 +2282,11 @@
           joints.push({side,thigh,knee,arm,elbow})
         }
         p.scale.setScalar(.925+(i*7%9)*.016);
-        p.userData.gait=(phase)=>{
+        p.userData.gait=(phase,strength=1)=>{
           pelvis.position.y=.88+.022*Math.cos(phase*2);
           torso.rotation.y=.115*Math.sin(phase);head.rotation.y=-torso.rotation.y*.75;
           for(const {side,thigh,knee,arm,elbow} of joints){
-            const wave=side*Math.sin(phase),bend=.08+.57*Math.pow(Math.max(0,side*Math.cos(phase)),2);
+            const wave=strength*side*Math.sin(phase),bend=.08+strength*.57*Math.pow(Math.max(0,side*Math.cos(phase)),2);
             thigh.rotation.x=-.41*wave-.44*bend;knee.rotation.x=bend;
             arm.rotation.set(.32*wave+.072,0,side*.089);elbow.rotation.x=-.26+.1*wave
           }
@@ -2426,7 +2447,7 @@
         const sx = Math.cos(sunAng) * 260;
         const sy = Math.sin(sunAng) * 230;
         const sz = 95;
-        sunMesh.position.set(sx, sy, sz);
+        sunMesh.position.set(sx, sy, sz); skyUniforms.lightDir.value.copy(sunMesh.position).normalize();
         sunMesh.visible = sy > -25;
         moonMesh.position.set(-sx, -sy, -sz);
         moonMesh.visible = -sy > -20;
@@ -2590,7 +2611,7 @@
       }
       document.querySelectorAll('[data-time]').forEach(b=>b.addEventListener('click',refreshSky));timeSlider.addEventListener('input',refreshSky);
       // Initialize lighting & hide loader
-      applyTimeOfDay(14.5);refreshSky();
+      applyTimeOfDay(16.95);refreshSky();
       updateCameraTransform();
       setTimeout(() => {
         document.getElementById('loader').classList.add('hidden');
@@ -3315,7 +3336,9 @@
       })();
 
       // Interior Switching & Camera Controls
-      movement.init();
+      const atmosphere=installAtmosphere({T:THREE,scene,renderer,camera,skyUniforms,applyTimeOfDay,refreshSky,
+        sunLight,roadSurfaces,btnWeather,read:()=>[currentTime,isRaining],timeSlider});
+      movement.init(atmosphere);
       // 13. MAIN ANIMATION LOOP
       // ============================================================
       let prevTime = performance.now();
@@ -3340,23 +3363,24 @@
         }
         if(movement.isOverview())updateCameraTransform();
         movement.update(dt,now/1000);
+        if(!isPaused&&activeInteriorIdx<0)atmosphere.tick(dt,now/1000);
 
         if (!isPaused && activeInteriorIdx<0) {
           simTime += dt;
 
           // Cycling traffic lights (8-second cycle)
-          const cycle = simTime % 8.0;
+          const cycle = simTime % 12;
           trafficLights.forEach((tl, i) => {
-            const c = (cycle + (i % 2) * 4.0) % 8.0;
-            tl.rMat.color.setHex(c < 3.5 ? 0xff2d20 : 0x3b0d0a);
-            tl.gMat.color.setHex(c >= 3.5 && c < 7.0 ? 0x22c55e : 0x0a3018);
-            tl.yMat.color.setHex(c >= 7.0 ? 0xfacc15 : 0x362c05);
+            const c = (cycle + (i % 2) * 6) % 12;
+            tl.rMat.color.setHex(c < 6 ? 0xff2d20 : 0x3b0d0a);
+            tl.gMat.color.setHex(c >= 6 && c < 11 ? 0x22c55e : 0x0a3018);
+            tl.yMat.color.setHex(c >= 11 ? 0xfacc15 : 0x362c05);
           });
 
           // Vehicles driving smoothly
           for (let i = 0; i < vehicles.length; i++) {
             const v = vehicles[i];
-            const move = movement.vehicleStep(v,trafficMultiplier,dt);
+            const move = movement.vehicleStep(v,trafficMultiplier,dt,cycle);
             v.mesh.position.y=plan.ground(-1,v.mesh.position.x,v.mesh.position.z);
             if (v.axis === 'x') {
               v.mesh.position.x += move;
@@ -3371,13 +3395,14 @@
 
           // Pedestrians walking with gentle bob
           pedestrians.forEach((p, idx) => {
+            pedestrianStep(p,idx,simTime,dt,vehicles,isRaining,movement.point());
             if (p.mode === 'circle') {
-              p.angle += p.speed * dt;
+              p.angle += p.speed * dt*p.pace;
               p.mesh.position.x = 1 + Math.cos(p.angle) * p.radius;
               p.mesh.position.z = 1 + Math.sin(p.angle) * p.radius;
               p.mesh.position.y = SIDEWALK_Y + 0.05 + Math.abs(Math.sin(simTime * 5.2 + idx)) * 0.09;
             } else {
-              p.pos += p.speed * p.dir * dt;
+              p.pos += p.speed * p.dir * dt*p.pace;
               if (p.pos > 16 || p.pos < -16) p.dir *= -1;
               if (p.alongX) {
                 p.mesh.position.set(p.fixed, SIDEWALK_Y + 0.05 + Math.abs(Math.sin(simTime * 5 + idx)) * 0.08, p.pos);
@@ -3389,9 +3414,12 @@
 
           pedestrians.forEach((p,idx)=>{
             const obj=p.mesh;
-            obj.rotation.y=p.mode==='circle'?-p.angle+(p.speed<0?Math.PI:0):(p.alongX?0:Math.PI/2)+(p.dir<0?Math.PI:0);
+            const face=p.mode==='circle'?-p.angle+(p.speed<0?Math.PI:0):(p.alongX?0:Math.PI/2)+(p.dir<0?Math.PI:0);
             const pace=Math.abs(p.speed)*(p.radius||1);
-            obj.userData.gait(simTime*pace*4.19/obj.scale.y+idx);
+            const look=face+(p.pace<.25?.54*Math.sin(simTime*1.3+idx):0);
+            obj.rotation.y+=Math.atan2(Math.sin(look-obj.rotation.y),Math.cos(look-obj.rotation.y))*(1-Math.exp(-7*dt));
+            p.stride=(p.stride||0)+dt*pace*p.pace*4.19/obj.scale.y;
+            obj.userData.gait(p.stride+idx,Math.min(1,p.pace));
             obj.position.y=plan.ground(-1,obj.position.x,obj.position.z);
             obj.visible=movement.showPerson(obj.position);
           });
@@ -3513,6 +3541,7 @@
           room.update?.(dt,simTime);
           renderer.render(room.scene,camera);
         }else renderer.render(scene,camera);
+        movement.afterRender();
       }
       requestAnimationFrame(animate);
     })();

@@ -108,9 +108,9 @@ function installMissions({T,scene,plan,hero,camera,getRooms,release,closeMenus,s
      </button>`
    }).join('');
    const resume=run?`<div class="q-resume"><strong>${challenges[run.id].name} paused</strong><button data-q="leave">End mission</button><button class="q-primary" data-q="resume">Resume</button></div>`:'';
-   show('board','City missions','Aurelia &nbsp; / &nbsp; '+record.done.length+' of '+challenges.length+' complete',`
+   show('board','Classic missions','Aurelia &nbsp; / &nbsp; '+record.done.length+' of '+challenges.length+' complete',`
      <div class="q-meter">${icon('trophy')}<b>${xp} XP</b><div><i style="width:${xp/total*100}%"></i></div><span>${total} XP</span></div>
-     ${resume}<div class="q-cards">${cards}</div>
+     ${resume}<button data-q="city" class="newJobs"><b>City missions</b><span>11 challenges · Online racing →</span></button><div class="q-cards">${cards}</div>
      <div class="q-foot">${icon('star')}${record.done.length>=4?`<button data-q="stars">${xp===total?'Prism':'Gold'} trail · ${record.stars?'On':'Off'}</button>`:'Finish four to unlock a gold trail.'}<button data-q="leave">Free roam ${icon('arrow')}</button></div>`);
    if(run)page.querySelector('[data-q="resume"]').focus({preventScroll:true})
  }
@@ -314,6 +314,7 @@ function installMissions({T,scene,plan,hero,camera,getRooms,release,closeMenus,s
  }
  page.addEventListener('click',e=>{
    const b=e.target.closest('button[data-q]');if(!b||b.disabled)return;
+   if(b.dataset.q==='city'){close();leave();document.dispatchEvent(new Event('city-jobs'));return}
    const n=Number(b.dataset.n);
    switch(b.dataset.q){
     case 'close':dismiss();break;
@@ -352,5 +353,5 @@ function installMissions({T,scene,plan,hero,camera,getRooms,release,closeMenus,s
    return true
  }
  status();
- return {tick,drawMap,leave,keypress,riding,pilot,driving:()=>run?.id===4,opened:()=>dlg.open,active:()=>!!run}
+ return {stats:()=>({xp:missionScore(record),done:record.done.length}),tick,drawMap,leave,keypress,riding,pilot,driving:()=>run?.id===4,opened:()=>dlg.open,active:()=>!!run}
 }

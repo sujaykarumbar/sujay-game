@@ -78,5 +78,13 @@ function test(){
     const grip=bike?new T.Vector3(-.318,1.056,-.55):new T.Vector3(-.146,.763,-.502);
     assert(wrist.distanceTo(grip)<.065,'hand within reach of vehicle controls')
   }
+  for(const mode of ['sit','swim','glide','wave'])for(let k=0;k<=30;k++){
+    actor.root.position.set(0,0,0)
+    actor.animate(0,1/60,k/30,0,{[mode]:Math.sin(k*Math.PI/30)})
+    actor.root.updateMatrixWorld(true)
+    for(const m of meshes)assert(m.skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)),mode)
+    if(k===15)assert(limits(hair)[1]<2)
+  }
+  console.log('Seated, swimming, canopy and wave poses passed')
   console.log('720 locomotion, 300 jump and 244 riding poses, all 4 clips, CPU skinning matches Three.js on sampled vertices')
 }

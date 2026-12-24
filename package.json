@@ -1,0 +1,12 @@
+{
+  "name": "sujay-game",
+  "private": true,
+  "scripts": {
+    "test": "node checks/run.cjs",
+    "dev": "node checks/dev.mjs"
+  },
+  "dependencies": {
+    "@vercel/functions": "4.0.8",
+    "ws": "8.23.4"
+  }
+}

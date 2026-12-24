@@ -6,7 +6,7 @@ const zones={
  about:['About me','Sky Penthouse'],projects:['Projects','Civic Museum'],
  agency:['WebMorph','Grand Hotel · Agency'],work:['Agency work','Botanical Atrium'],
  skills:['Skills','NovaTech HQ'],contact:['Contact','Cinema Café'],
- journey:['Education & journey','Sky Penthouse'],directory:['Portfolio','Sujay S G']
+ journey:['Education & journey','Sky Penthouse'],directory:['Portfolio','Sujay S G'],resume:['Sujay S G','Résumé · B.E. in Data Science'],tour:['Quick tour','For recruiters']
 };
 const out=(url,label,main=false)=>`<a class="entry-link ${main?'main-link':''}" href="${url}" target="_blank" rel="noopener noreferrer">${label} <span aria-hidden="true">↗</span></a>`;
 const jump=(id,label)=>`<button class="entry-link" data-zone="${id}">${label} →</button>`;
@@ -35,8 +35,24 @@ function skillCard(s){
  <p>${s.desc}</p><div class="skill-detail">${tags(s.tech)}
  ${s.zone?jump(s.zone,'See agency work'):jump('projects:'+s.project,'See '+projects[s.project].name)}</div></article>`
 }
+let tourStep=0;
+const tourPages=[
+ ['Sujay S G','I’m pursuing a B.E. in Data Science. I build mobile apps and data tools, and run WebMorph, a web studio.',{art:'sujay.webp'},'about','Full profile'],
+ ['SafeDrive AI',projects[1].desc,projects[1],'projects:1','Project details'],
+ ['SignBridge',projects[5].desc,projects[5],'projects:5','How it works'],
+ ['WebMorph Studio','My client work includes a silk showroom, a legal portfolio and a vehicle detailing business.',work[0],'work','Agency work'],
+ ['Get in touch','For internships, project collaborations and WebMorph enquiries, email me at '+email+'.',{art:'skyline.webp'},'contact','Contact details']
+];
+function tourPage(){
+ const [title,body,art,zone,label]=tourPages[tourStep];
+ return '<article class="entry">'+picture({...art,name:title})+'<h3>'+title+'</h3><p>'+body+'</p><div class="link-set">'+jump(zone,label)+jump('resume','Résumé')+'</div></article>'+
+ '<div class="link-set">'+(tourStep?'<button class="entry-link" data-tour="-1">← Back</button>':'')+'<button class="entry-link main-link" data-tour="1">'+(tourStep===4?'Finish':'Next →')+'</button></div>'
+}
 const pages={
- directory:()=>`<div class="link-set top-links">${out(personal,'Personal portfolio',true)}${out(studio,'WebMorph Studio')}${out(developer,'Developer portfolio')}</div><div class="browse-grid">${Object.entries(zones).slice(0,6).map(([id,[name,place]],i)=>`<button class="browse-item" data-zone="${id}"><span>0${i+1}</span><span><strong>${name}</strong><small>${place}</small></span></button>`).join('')}</div>`,
+ tour:tourPage,
+ resume:()=>'<h3>Data science student · Web developer</h3><p>B.E. in Data Science, in progress · '+email+'</p><h3>Selected projects</h3>'+[1,5,3].map(i=>'<p><strong>'+projects[i].name+'</strong> — '+projects[i].desc+'</p>').join('')+
+ '<h3>WebMorph Studio</h3><p>Founder and developer. Client projects include Lovely Silks, Advocate Udayachandra K and WashBro.</p><h3>Skills</h3><p>'+skills.map(k=>k.tech.join(', ')).join(' · ')+'</p><p>'+github+' · '+personal+'</p><div class="link-set"><button id="printResume" class="entry-link main-link">Print / Save PDF</button>'+jump('contact','Contact')+'</div>',
+ directory:()=>`<div class="link-set top-links">${jump("tour","Quick tour")}${jump("resume","Résumé")}${out(personal,'Personal portfolio',true)}${out(studio,'WebMorph Studio')}${out(developer,'Developer portfolio')}</div><div class="browse-grid">${Object.entries(zones).slice(0,6).map(([id,[name,place]],i)=>`<button class="browse-item" data-zone="${id}"><span>0${i+1}</span><span><strong>${name}</strong><small>${place}</small></span></button>`).join('')}</div>`,
  about:()=>`<div class="bio"><img src="assets/sujay.webp" alt="Sujay S G"><div><h4>WebMorph founder · India</h4><h3>I’m Sujay S G.</h3>
  <p>I’m pursuing a B.E. in Data Science and building WebMorph, my digital studio. I also go by Sujay Karkera.</p>
  <p>I like projects that start with a practical question. Can a phone help a fleet understand driving risk? Can a camera recognise a sign as someone makes it? Those questions led me to SafeDrive AI and SignBridge.</p>
@@ -66,7 +82,7 @@ function openPanel(route){
  if(idx!==undefined&&!item)return;
  $('modal-label').textContent=zones[id][1]+(item?'  /  '+(i+1)+' of '+catalog[id].length:'');
  $('modal-title').textContent=item?item.name:zones[id][0];
- $('modal-reward').textContent='';
+ $('modal-reward').textContent=id==='tour'?(tourStep+1)+' / 5':'';
  $('return').textContent=room<0?'Return to city':'Return to room';
  content.innerHTML=item?(id==='skills'?'<div class="single-skill">'+skillCard(item)+jump('skills','All skills')+'</div>':detail(id,i)):pages[id]();
  if(!dialog.open)dialog.showModal();
@@ -74,19 +90,23 @@ function openPanel(route){
 }
 document.addEventListener('click',async e=>{
  const z=e.target.closest('[data-zone]');
- if(z){openPanel(z.dataset.zone);return}
+ if(z){if(z.dataset.zone==='tour')tourStep=0;openPanel(z.dataset.zone);return}
+ const dir=e.target.closest('[data-tour]');
+ if(dir){tourStep+=Number(dir.dataset.tour);if(tourStep>=tourPages.length){tourStep=0;dialog.close()}else openPanel('tour');return}
+ if(e.target.closest('#printResume'))window.print();
  if(e.target.closest('#copy-email')){
    try {await navigator.clipboard.writeText(email);$('modal-reward').textContent='Email copied'}
    catch{$('modal-reward').textContent=email}
  }
 });
+$('phoneButton').onclick=()=>{frame.focus();frame.contentWindow.postMessage({type:'phone'},location.origin)};
 $('directory').onclick=()=>openPanel('directory');
 $('close').onclick=$('return').onclick=()=>dialog.close();
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 window.addEventListener('message',e=>{
  if(e.source!==frame.contentWindow||e.origin!==location.origin)return;
  if(e.data?.type==='room')room=e.data.index;
- else openPanel(e.data)
+ else {if(e.data==='tour')tourStep=0;openPanel(e.data)}
 });
 new MutationObserver(()=>frame.contentWindow.postMessage({type:'dialog',open:dialog.open},location.origin)).observe(dialog,{attributes:true,attributeFilter:['open']});
 dialog.addEventListener('close',()=>frame.focus());

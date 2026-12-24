@@ -123,11 +123,26 @@ function installRides(T,scene,camera,plan){
      rims.push({wheel,pivot,front:z<0})
     }
    }
-   return {frame,animate(r){
+   const utility=group(body),electric=group(body);
+   box(utility,paintwork,0,1.328,.6,1.68,.089,1.98);
+   box(utility,windowMat,0,1.08,1.54,1.56,.48,.09);
+   for(const s of [-1,1]){
+    box(utility,paintwork,.79*s,1.065,1.42,.13,.52,.38);
+    box(utility,windowMat,.786*s,1.06,1.03,.049,.447,.52);
+    box(utility,trim,.632*s,1.426,.613,.046,.066,1.81);
+    box(utility,carbon,s*1.023,.207,0,.17,.103,2.12);
+    box(electric,cyan,.588*s,.195,0,.044,.028,1.77)
+   }
+   box(electric,cyan,0,.489,-2.364,1.59,.044,.031);
+   box(electric,carbon,0,1.326,.178,1.385,.018,1.015);
+
+   return {frame,paint:paintwork,animate(r){
+     utility.visible=r.model===1;electric.visible=r.model===2;
+     windshield.visible=!r.cockpit;
      for(const {door,s} of doors)door.rotation.y=s===r.side?s*(r.door||0)*1.05:0;
      steering.rotation.z=-(r.steering||0)*.95;
      body.rotation.set(r.pitch,0,r.kind?r.roll:-r.roll);
-     body.position.y=.005*Math.sin(r.distance*1.94)*r.speed/20;
+     body.position.y=.005*Math.sin(r.distance*1.94)*r.speed/20+(r.model===1?.065:0)+(r.spring||0);
      frame.rotation.y=r.kind?0:-Math.atan2(r.vx,Math.max(3,r.speed))*.57;
      brake.color.setHex(r.brake?0xff9879:0xff2717);
      for(const {wheel,pivot,front} of rims){
@@ -198,11 +213,19 @@ function installRides(T,scene,camera,plan){
    box(fork,enamel,0,.378,-.03,.187,.054,.406);
    const stand=group(body,-.132,.41,.1);
    tube(stand,steel,[0,0,0],[-.237,-.392,.072],.017);
-   return {frame,animate(r){
+   const cowl=group(body);
+   for(const s of [-1,1]){
+     const fairing=box(cowl,enamel,.212*s,.63,-.277,.125,.36,.52);fairing.rotation.x=.51;
+     box(cowl,carbon,.27*s,.653,-.255,.036,.044,.33).rotation.x=.51
+   }
+   box(cowl,enamel,0,.655,.622,.34,.158,.266).rotation.x=-.21;
+   return {frame,paint:enamel,animate(r){
+     cowl.visible=r.model===1;
      stand.rotation.x=r.mount*1.48;
      for(const w of wheels)w.rotation.x=-r.distance/.34;
      fork.rotation.y=-r.steering*.26;
      body.rotation.set(r.pitch,0,r.roll+.096*(1-r.mount));
+     body.position.y=(r.spring||0)+Math.max(0,.782*Math.sin(r.wheelie||0));
      tail.color.setHex(r.brake?0xff8872:0xe81d1a)
    }}
  }
@@ -294,5 +317,5 @@ function installRides(T,scene,camera,plan){
    camera.lookAt(point)
  }
  function leave(){if(model)model.world.visible=false;root.visible=false;model=null}
- return {enter,render,leave,coupe,bike}
+ return {enter,render,leave,coupe,bike,drone}
 }

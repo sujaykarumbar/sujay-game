@@ -12,7 +12,7 @@ function makeSujay(T) {
   if(!T.GLTFLoader)return makeFallback(T);
   const root=new T.Group(), spare=makeFallback(T);
   root.name='Player';root.add(spare.root);
-  let rig,mixer,clips,phase=0,breath=0,rate=0,bank=0;
+  let rig,mixer,clips,phase=0,breath=0,rate=0,bank=0,greet=0;
   const smooth=(x,a,b)=>{const f=Math.min(1,Math.max(0,(x-a)/(b-a)));return f*f*(3-2*f)};
   function signal(state){
     root.userData.model=state;
@@ -120,6 +120,35 @@ function makeSujay(T) {
       bend('lowerarm01'+side,-.48*air-.19*crouch)
     }
     if(pose.seat||pose.arc||pose.doorReach)seatPose(pose);
+    greet+=((pose.wave?1:0)-greet)*(1-Math.exp(-dt*9));
+    if(!pose.seat){
+      const swim=pose.swim||0,canopy=pose.glide||0;
+      if(pose.sit){
+        for(const suffix of ['L','R']){
+          const s=suffix==='L'?-1:1;
+          reach('upperleg01'+suffix,'lowerleg01'+suffix,'foot'+suffix,v3(s*.144,.397,-.471),v3(s*.09,.1,-1),pose.sit);
+          reach('upperarm01'+suffix,'lowerarm01'+suffix,'wrist'+suffix,v3(s*.198,1.02,-.337),v3(s,-1,.2),pose.sit)
+        }
+      }
+      if(greet>.01)reach('upperarm01R','lowerarm01R','wristR',v3(.37+.128*Math.sin(time*8),1.795,-.14),v3(1,-1,0),greet);
+      for(const suffix of ['L','R']){
+        const side=suffix==='L'?-1:1;
+        if(swim){
+          const phase=time*4.6+side*Math.PI/2;
+          reach('upperarm01'+suffix,'lowerarm01'+suffix,'wrist'+suffix,v3(side*.34,1.37+.42*Math.sin(phase),-.34*Math.cos(phase)),v3(side,.55,.22),swim);
+          reach('upperleg01'+suffix,'lowerleg01'+suffix,'foot'+suffix,v3(side*.13,.09,.24*Math.cos(phase)),v3(0,.24,-1),swim)
+        }else if(canopy)reach('upperarm01'+suffix,'lowerarm01'+suffix,'wrist'+suffix,v3(side*(canopy<1?.67:.39),canopy<1?1.41:1.86,-.085),v3(side,-1,0),1)
+      }
+      if(!swim&&!canopy&&!pose.wave){
+        const nod=Math.sin(breath*2*Math.PI)
+        joints.get('head')?.bone.quaternion.multiply(offset.setFromEuler(angle.set(.009*nod,.036*nod*(1-moving),0)))
+      }
+    }
+    const shut=Math.max(.06,Math.min(1,Math.abs(breath-.63)*46));
+    for(const name of ['Eye1','Eye-1']){
+      const eye=rig.getObjectByName(name);
+      if(eye)eye.visible=shut>.58
+    }
   }
   function ready(gltf){
     const model=gltf.scene;
@@ -327,6 +356,7 @@ function makeFallback(T) {
       elbow.rotation.set(.24+blend*(.2+.85*run+.115*arm),s*.15,0);
       palm.rotation.x=.08-.16*run+.06*blend*arm;
       palm.rotation.z=s*(.084+.026*breath+.09*blend);
+      if(pose.wave&&s>0){shoulder.rotation.z=2.15+.22*sin(t*7);elbow.rotation.x=.84}
       if(pose.seat){
         const {seat,bike,side,arc}=pose;
         thigh.rotation.x+=(bike?.96:1.51)*seat+(s!==side?arc*.85:0);
