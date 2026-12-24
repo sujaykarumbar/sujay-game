@@ -38,8 +38,11 @@ function cityPlan(){
    return [d.x+Math.sin(a)*2.12+Math.cos(a)*offset,d.z+Math.cos(a)*2.12-Math.sin(a)*offset,a+Math.PI+Math.sign(offset)*1.22]
  }
  const bridges=[-80,-26,28,82];
- function hit(i,x,z,pad=.31,cam=false){
+ let parked=null;
+ function parking(test){parked=test;grid=null}
+ function hit(i,x,z,pad=.31,cam=false,ignoreParking=false){
   if(i===-1){
+   if(!cam&&!ignoreParking&&parked?.(x,z,pad))return true;
    if(x<-86||x>143||z<-86||z>88)return true;
    if(!cam&&x>43.45&&x<76.55&&!bridges.some(b=>Math.abs(z-b)<6.99))return true
   }else{
@@ -109,5 +112,5 @@ function cityPlan(){
    const out=[];while(raw.length){let j=0;while(j<raw.length-1&&!line(-1,x,z,...raw[j],.43))j++;[x,z]=raw[j];out.push([x,z]);raw.length=j}
    return out
  }
- return {doors,exitPoint,areas,box,disk,spawns,hit,ground,path,line}
+ return {doors,exitPoint,areas,box,disk,spawns,hit,ground,path,line,parking}
 }

@@ -497,7 +497,7 @@
 .chip-btn{font-size:12px}.hud-dock .dock-row:last-child button{font-size:14px;padding:9px 16px}
 @media(max-width:1000px),(max-height:560px){.dock-row{justify-content:start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;max-width:100%}.dock-row>*{flex-shrink:0}.hud-dock,.interior-dock{padding:10px;bottom:10px}.interior-top{flex-direction:column;gap:6px}.interior-actions{flex-wrap:wrap;gap:5px}.interior-desc,.hud-subtitle{display:none}.hud-header{max-width:62vw}.interior-card{padding:10px}.interior-title{font-size:15px}.icon-btn{font-size:11px;padding:8px}.chip-btn{white-space:nowrap}}
 </style>
-<link rel="stylesheet" href="game.css"><script src="world.js"></script><script src="GLTF128.js"></script><script src="character.js"></script><script src="catalog.js"></script><script src="displays.js"></script><link rel="stylesheet" href="missions.css"><script src="quests.js"></script><script src="mission-art.js"></script><script src="rides.js"></script><script src="missions.js"></script><script src="play.js"></script></head>
+<link rel="stylesheet" href="game.css"><script src="world.js"></script><script src="GLTF128.js"></script><script src="character.js"></script><script src="catalog.js"></script><script src="displays.js"></script><link rel="stylesheet" href="missions.css"><script src="quests.js"></script><script src="mission-art.js"></script><script src="rides.js"></script><script src="missions.js"></script><link rel="stylesheet" href="streets.css"><script src="streets.js"></script><script src="play.js"></script></head>
 <body><script>window.addEventListener('error',()=>{const loader=document.querySelector('#loader');if(loader&&!loader.classList.contains('hidden')){loader.innerHTML='<p>City unavailable. Enable WebGL or use Portfolio above.</p>';}})</script>
   <div id="loader">
     <div class="loader-ring"></div>
@@ -510,6 +510,25 @@
   <div id="glass">
     <div id="location" class="panel"><i class="loc"></i><div><small id="region">Aurelia Metropolis</small><strong id="district">Central Park</strong></div></div>
     <div id="markers"></div>
+    <div id="streetPicks" class="panel" aria-label="Free roam vehicles">
+      <button id="takeCar" title="Walk to the nearest car and drive" aria-label="Drive car">
+       <svg viewBox="0 0 32 22" aria-hidden="true"><path d="M4 10 7 4Q8 2 11 2H21Q24 2 25 4L28 10M4 10Q16 8 28 10L30 13V18H2V13ZM5 13H9M23 13H27M13 16H19M4 18V20H8V18M24 18V20H28V18M5 9 2 7M27 9 30 7"/></svg>
+       <span>Drive car<small id="carDist"></small></span>
+      </button>
+      <button id="takeBike" title="Walk to the nearest motorcycle and ride" aria-label="Ride bike">
+       <svg viewBox="0 0 34 22" aria-hidden="true"><circle cx="6.7" cy="15" r="5"/><circle cx="27.3" cy="15" r="5"/><path d="M6.7 15 13 7H19L23 5M6.7 15H18L23 5M18 15 11 5 4 4M27.3 15 22 2H18M12 8 17 5 21 6"/></svg>
+       <span>Ride bike<small id="bikeDist"></small></span>
+      </button>
+    </div>
+    <section id="streetHUD" aria-label="Free roam driving">
+      <div id="streetMenu"><button id="rearView" aria-pressed="false">Rear view</button><button id="getOut" class="action" aria-keyshortcuts="f">Exit car</button></div>
+      <div id="roadMeter" class="panel"><div><span id="driveType"></span><span id="roadGear">N</span></div>
+        <p><b id="roadSpeed">00</b> km/h</p><div class="tach"><i id="rpm"></i></div>
+        <div><strong id="streetState"></strong><span id="roadTrip">0 m</span></div>
+      </div>
+      <div id="driveHints" class="panel"><kbd>W</kbd> Accelerate <kbd>S</kbd> Brake / Reverse <kbd>A D</kbd> Steer <kbd>Space</kbd> Handbrake <kbd>F</kbd> Exit</div>
+      <div id="pedals"><button id="reverse" aria-label="Hold to brake or reverse">Brake<br>/ Rev</button><button id="accelerate" aria-label="Hold to accelerate">Gas</button></div>
+    </section>
     <div id="actions">
       <button id="portraitView" class="panel" aria-label="View character" aria-pressed="false" aria-keyshortcuts="v" title="View Sujay · V"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 6 0 0 1 16 0v1M2 6V2h4m12 0h4v4"/></svg><span>Character</span></button>
       <button class="panel" id="clock" aria-label="City views, lighting and weather" aria-expanded="false">14:30</button>
@@ -2193,7 +2212,7 @@
             mesh.rotation.y = lane.dir === 1 ? 0 : Math.PI;
           }
           scene.add(mesh);
-          vehicles.push({ mesh, axis: lane.axis, lanePos: lane.pos, dir: lane.dir, speed, baseSpeed: speed });
+          vehicles.push({ mesh, passenger:type==='car'||type==='taxi',paint:mesh.children[0].material.color.getHex(),half:type==='bus'?3.1:type==='truck'?2.5:1.8,axis: lane.axis, lanePos: lane.pos, dir: lane.dir, speed, baseSpeed: speed });
           totalCars++;
         }
       });

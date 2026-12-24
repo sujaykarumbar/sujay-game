@@ -39,8 +39,8 @@ function installRides(T,scene,camera,plan){
    g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setIndex(indices);
    g.computeVertexNormals();return mesh(p,g,m,0,0,0)
  }
- function coupe(world){
-   const frame=group(world),body=group(frame),rims=[],paintwork=paint(0xee4d16,.27,.26),tyre=paint(0x101219);
+ function coupe(world,color=0xee4d16){
+   const frame=group(world),body=group(frame),rims=[],doors=[],paintwork=paint(color,.27,.26),tyre=paint(0x101219);
    const brake=lit(0xf52315),trim=paint(0x414858,.33);
    const shadowMap=document.createElement('canvas');shadowMap.width=shadowMap.height=64;
    const brush=shadowMap.getContext('2d'),gradient=brush.createRadialGradient(32,32,0,32,32,32);
@@ -50,10 +50,36 @@ function installRides(T,scene,camera,plan){
    shade.userData.shadow=true;shade.rotation.x=-pi/2;
    loft(body,paintwork,[
     [-2.36,.82,.2,.43,.50],[-2.19,.98,.17,.57,.64],[-1.45,1,.16,.72,.74],
-    [-.95,.982,.17,.69,.79],[.4,.955,.16,.7,.81],[1.41,1.05,.18,.82,.9],
+    [-.88,.982,.17,.69,.79]]);
+   loft(body,paintwork,[[.805,.989,.17,.74,.81],[1.41,1.05,.18,.82,.9],
     [2.12,1,.205,.773,.86],[2.25,.933,.24,.706,.818]]);
-   loft(body,glass,[[-1.13,.82,.65,.73,.79],[-.39,.81,.665,1.067,1.25],
-    [.22,.84,.67,1.13,1.31],[.72,.84,.69,1.09,1.28],[1.72,.81,.76,.836,.893]]);
+   box(body,carbon,0,.17,0,1.91,.09,1.92);
+   box(body,carbon,0,.663,-.71,1.78,.192,.362);
+   // A recessed cabin with separate glass, side sills and hinged doors.
+   const windowMat=glass.clone();
+   windowMat.transparent=true;windowMat.opacity=.48;windowMat.depthWrite=false;
+   const windshield=box(body,windowMat,0,1.007,-.727,1.54,.041,.921);
+   windshield.rotation.x=.603;
+   box(body,windowMat,0,1.096,1.22,1.54,.043,1.15).rotation.x=.383;
+   const steering=mesh(body,new T.TorusGeometry(.176,.019,6,24),carbon,-.405,.777,-.337);
+   steering.rotation.x=-.47;
+   for(let j=0;j<3;j++)box(steering,trim,0,0,0,.023,.286,.021).rotation.z=j*pi/3;
+   for(const s of [-1,1]){
+     box(body,carbon,s*.407,.272,.17,.58,.145,.6);
+     box(body,carbon,s*.407,.615,.518,.573,.705,.129).rotation.x=.18;
+     box(body,trim,s*.407,.978,.569,.296,.202,.134);
+     box(body,paintwork,s*.744,1.013,-.72,.089,.076,.98).rotation.x=.607;
+     const door=group(body,s*.93,.185,-.88);
+     doors.push({door,s});
+     box(door,paintwork,0,.288,.842,.096,.563,1.685);
+     box(door,carbon,-s*.057,.287,.85,.047,.43,1.54);
+     box(door,trim,s*.058,.46,1.422,.03,.044,.254);
+     box(door,carbon,-s*.03,.572,.839,.078,.052,1.67);
+     box(door,windowMat,-s*.103,.795,1.051,.026,.434,1.14).rotation.z=s*.28;
+     box(door,paintwork,-s*.111,.79,1.63,.068,.514,.075).rotation.z=s*.28;
+     box(door,trim,s*.078,.702,.289,.302,.097,.162);
+     box(door,silver,s*.09,.71,.368,.217,.065,.015)
+   }
    loft(body,paintwork,[[-.42,.64,1.15,1.19,1.24],[-.12,.72,1.2,1.263,1.309],
      [.34,.74,1.2,1.27,1.33],[.76,.706,1.16,1.228,1.28]]);
    box(body,carbon,0,.602,2.242,1.87,.2,.067);
@@ -81,8 +107,7 @@ function installRides(T,scene,camera,plan){
     box(body,brake,s*.888,.623,2.285,.041,.134,.028);
     box(body,ice,s*.676,.505,-2.304,.423,.057,.045);
     box(body,paintwork,s*.794,1.031,1.205,.12,.082,1.21).rotation.x=.37;
-    box(body,paintwork,s*.836,.926,.186,.043,.487,.084);
-    box(body,trim,s*.984,.889,-.631,.329,.1,.179);
+    box(body,carbon,s*.984,.237,.05,.081,.033,1.73);
     box(body,carbon,s*.982,.174,0,.124,.117,2.04);
     for(let k=0;k<2;k++){
      const x=s*(.546+k*.179);
@@ -99,14 +124,86 @@ function installRides(T,scene,camera,plan){
     }
    }
    return {frame,animate(r){
-     body.rotation.set(r.pitch,0,-r.roll);
+     for(const {door,s} of doors)door.rotation.y=s===r.side?s*(r.door||0)*1.05:0;
+     steering.rotation.z=-(r.steering||0)*.95;
+     body.rotation.set(r.pitch,0,r.kind?r.roll:-r.roll);
      body.position.y=.005*Math.sin(r.distance*1.94)*r.speed/20;
-     frame.rotation.y=-Math.atan2(r.vx,Math.max(3,r.speed))*.57;
+     frame.rotation.y=r.kind?0:-Math.atan2(r.vx,Math.max(3,r.speed))*.57;
      brake.color.setHex(r.brake?0xff9879:0xff2717);
      for(const {wheel,pivot,front} of rims){
        wheel.rotation.x=-r.distance/.365;
-       if(front)pivot.rotation.y=frame.rotation.y*.78
+       if(front)pivot.rotation.y=r.kind?-r.steering*.48:frame.rotation.y*.78
      }
+   }}
+ }
+ function bike(world,color){
+   const frame=group(world),body=group(frame),fork=group(body,0,.34,-.783);
+   const enamel=paint(color,.28,.23),rubber=paint(0x101118),steel=paint(0x596779,.55,.24);
+   const gold=paint(0xd7953d,.41,.32),tail=lit(0xe81d1a);
+   const wheels=[],yAxis=new T.Vector3(0,1,0);
+   function tube(parent,m,p,q,r){
+     const a=new T.Vector3(...p),b=new T.Vector3(...q),d=b.clone().sub(a);
+     const pipe=cylinder(parent,m,0,0,0,r,d.length(),9);
+     pipe.position.lerpVectors(a,b,.5);pipe.quaternion.setFromUnitVectors(yAxis,d.normalize())
+   }
+   for(const front of [false,true]){
+     const wheel=front?group(fork):group(body,0,.34,.783);
+     wheels.push(wheel);
+     const tread=mesh(wheel,new T.TorusGeometry(.267,.074,12,38),rubber,0,0,0);
+     tread.rotation.y=pi/2;tread.scale.z=front?1:1.52;
+     mesh(wheel,new T.TorusGeometry(.207,.018,6,32),steel,0,0,0).rotation.y=pi/2;
+     for(let j=0;j<5;j++)box(wheel,steel,0,0,0,.061,.022,.412).rotation.x=j*pi/5;
+     for(const s of [-1,1]){
+       mesh(wheel,new T.TorusGeometry(.217,.007,5,30),enamel,s*.037,0,0).rotation.y=pi/2;
+       mesh(wheel,new T.RingGeometry(.092,.138,24),silver,s*.073,0,0).rotation.y=pi/2
+     }
+     cylinder(wheel,carbon,0,0,0,.063,.25,14).rotation.z=pi/2
+   }
+   for(const s of [-1,1]){
+     const x=s*.133;
+     tube(body,steel,[x,.34,.78],[x,.44,.02],.039);
+     tube(body,carbon,[x,.34,.78],[x,.72,.12],.036);
+     tube(body,enamel,[x,.34,.05],[x,.86,-.374],.044);
+     tube(body,carbon,[x,.58,-.09],[x,.817,.673],.041);
+     tube(body,steel,[x,.46,.03],[x,.776,.605],.021);
+     tube(fork,gold,[s*.101,0,0],[s*.101,.588,.224],.033);
+     tube(fork,silver,[s*.101,.078,.03],[s*.101,.295,.111],.036);
+     tube(fork,steel,[0,.648,.269],[s*.337,.729,.354],.019);
+     tube(fork,carbon,[s*.222,.713,.33],[s*.384,.739,.365],.025);
+     tube(fork,steel,[s*.247,.71,.34],[s*.402,.901,.277],.009);
+     box(fork,carbon,s*.412,.91,.26,.152,.093,.067).rotation.z=s*.185;
+     box(fork,silver,s*.412,.91,.296,.127,.069,.011).rotation.z=s*.185;
+     tube(body,carbon,[s*.14,.292,.119],[s*.32,.292,.119],.02);
+     cylinder(body,steel,s*.177,.496,-.052,.143,.057,18).rotation.z=pi/2;
+     cylinder(body,carbon,s*.207,.496,-.052,.096,.01,16).rotation.z=pi/2;
+     tube(body,silver,[s*.068,.59,-.32],[x,.23,-.31],.025);
+     tube(body,silver,[x,.23,-.31],[s*.223,.237,.376],.028);
+     box(body,amber,s*.19,.83,.82,.064,.046,.058)
+   }
+   tube(body,steel,[.211,.24,.255],[.241,.43,.842],.078);
+   tube(body,carbon,[.24,.41,.775],[.246,.44,.866],.058);
+   box(body,carbon,0,.472,-.14,.322,.407,.45);
+   for(let i=0;i<6;i++)box(body,steel,0,.534+i*.034,-.174,.378,.013,.337);
+   loft(body,enamel,[[-.543,.138,.653,.809,.88],[-.333,.238,.611,.896,1.011],[-.049,.162,.641,.818,.869],[.05,.127,.657,.711,.774]]);
+   cylinder(body,steel,0,.992,-.286,.065,.015);
+   loft(body,carbon,[[.005,.134,.687,.729,.765],[.286,.166,.685,.739,.77],[.57,.173,.725,.821,.853],[.785,.104,.81,.857,.893]]);
+   box(body,enamel,0,.789,.646,.338,.135,.419).rotation.x=-.147;
+   box(body,tail,0,.823,.882,.27,.058,.044);
+   box(body,carbon,0,.709,.913,.217,.145,.04).rotation.x=-.36;
+   box(body,ice,0,.706,.941,.176,.092,.015).rotation.x=-.36;
+   cylinder(fork,carbon,0,.551,.067,.158,.189,24).rotation.x=pi/2;
+   cylinder(fork,ice,0,.55,-.039,.115,.018).rotation.x=pi/2;
+   mesh(fork,new T.TorusGeometry(.132,.009,6,24),cyan,0,.55,-.051);
+   box(fork,glass,0,.754,.14,.319,.282,.049).rotation.x=.46;
+   box(fork,enamel,0,.378,-.03,.187,.054,.406);
+   const stand=group(body,-.132,.41,.1);
+   tube(stand,steel,[0,0,0],[-.237,-.392,.072],.017);
+   return {frame,animate(r){
+     stand.rotation.x=r.mount*1.48;
+     for(const w of wheels)w.rotation.x=-r.distance/.34;
+     fork.rotation.y=-r.steering*.26;
+     body.rotation.set(r.pitch,0,r.roll+.096*(1-r.mount));
+     tail.color.setHex(r.brake?0xff8872:0xe81d1a)
    }}
  }
  function drone(world){
@@ -197,5 +294,5 @@ function installRides(T,scene,camera,plan){
    camera.lookAt(point)
  }
  function leave(){if(model)model.world.visible=false;root.visible=false;model=null}
- return {enter,render,leave}
+ return {enter,render,leave,coupe,bike}
 }

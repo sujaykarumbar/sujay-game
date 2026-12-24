@@ -5,7 +5,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
   const clamp=(x,a,b)=>max(a,min(b,x)),mix=(x,y,k,dt)=>x+(y-x)*(1-Math.exp(-k*dt)),delta=(a,b)=>atan2(sin(b-a),cos(b-a));
   const keys=new Set(),places=$('finder'),settings=$('settings'),radar=$('radar').getContext('2d'),seen=new Set();
   const pos=hero.position,probe=new T.Vector3(),ray=new T.Raycaster(),cursor=new T.Vector2();
-  let displays,missions,jumpTime=Infinity,jumpCam=0,speedCam=0,stepPhase=0;
+  let displays,missions,street,jumpTime=Infinity,jumpCam=0,speedCam=0,stepPhase=0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function jump(){
     if(busy||paused||portrait||overviewMode||missions?.riding()||missions?.opened()||jumpTime<1.18)return;
@@ -156,7 +156,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     overviewMode=false;setView(false);document.querySelectorAll('[data-cam]').forEach(el=>el.classList.remove('active'));closeMenus();resize();
   }
   function overview(){
-    if(room>=0)return;
+    if(room>=0||street?.active())return;
     portraitMode(false);overviewMode=true;hero.visible=shadow.visible=true;stopRoute();resize();closeMenus();notify('Move to return to your character')
   }
   function resize(){
@@ -165,6 +165,11 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
   }
   function place(i,x,z,a,challenge=false){
     if(!challenge)missions?.leave();
+    street?.enable(i<0&&!challenge);
+    if(i<0&&!challenge&&plan.hit(-1,x,z)){
+      // A vehicle left outside a gallery can occupy the normal return point.
+      const [X,Z]=clearWalkPoint(x,z,4.3);x=X;z=Z
+    }
     portraitMode(false);portraitMix=0;room=i;setRoom(i);parent.postMessage({type:'room',index:i},location.origin);document.body.classList.toggle('in-interior',i>=0);
     const current=i<0?scene:getRooms()[i].scene;
     current.add(cast,hero,shadow,fill);
@@ -199,11 +204,20 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
       requestAnimationFrame(()=>requestAnimationFrame(()=>{$('scene-fade').classList.remove('active');busy=false}))
     },340)
   }
+  function clearWalkPoint(x,z,radius){
+    if(!hit(-1,x,z))return [x,z];
+    for(let r=.45;r<=radius;r+=.4)for(let j=0;j<24;j++){
+      const a=x+r*sin(PI*j/12),b=z+r*cos(PI*j/12);
+      if(!hit(-1,a,b,.39))return [a,b]
+    }
+    return [x,z]
+  }
   function goto(d){
     if(room>=0||busy)return;
     missions?.leave();follow();release();stopRoute();
     if(dist(d)<3.3){change(d.i);return}
-    route=plan.path(pos.x,pos.z,d.tx,d.tz);
+    const approach=clearWalkPoint(d.tx,d.tz,1.7);
+    route=plan.path(pos.x,pos.z,...approach);
     if(!route.length){notify('Step into the open and choose the room again.');return}
     destination=d;$('trip').hidden=false;lastHUD=-1
   }
@@ -216,10 +230,10 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     if(portrait){portraitMode(false);return}
     if(room>=0){
       panel(near?.route||doors[room].id)
-    }else if(near)change(near.i);else menu(places)
+    }else if(near)change(near.i);else if(street.candidate())street.request();else menu(places)
   }
   function release(){
-    keys.clear();joyX=joyY=0;stickID=null;$('nub').style.transform='';vx=vz=0;
+    street?.clearInput();keys.clear();joyX=joyY=0;stickID=null;$('nub').style.transform='';vx=vz=0;
   }
   function updateInput(raw=false){
     let x=joyX+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
@@ -241,7 +255,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
       while(route.length&&hypot(route[0][0]-pos.x,route[0][1]-pos.z)<.043)route.shift();
       if(!route.length){
         const d=destination;stopRoute();vx=vz=0;
-        if(d&&dist(d)<3.4)change(d.i);return
+        if(d?.vehicle)street.enter(d);else if(d&&dist(d)<3.4)change(d.i);return
       }
       const [x,z]=route[0],distTo=hypot(x-pos.x,z-pos.z);
       dx=(x-pos.x)/distTo;dz=(z-pos.z)/distTo;speed=min(5.85,distTo/dt);
@@ -273,7 +287,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     const travel=hypot(pos.x-oldX,pos.z-oldZ)/max(.001,dt);
     if(automatic){
       stuck=travel<.09?stuck+dt:0;
-      if(stuck>.46){const d=destination;stopRoute();if(d)goto(d)}
+      if(stuck>.46){const d=destination;stopRoute();if(d?.vehicle)street.request(d.vehicle.kind);else if(d)goto(d)}
     }
     let turn=0;
     if(travel>.035){
@@ -339,7 +353,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
       const k=min(1,68/max(1,dist(d)));
       c.save();c.translate(pos.x+k*(d.x-pos.x),pos.z+k*(d.z-pos.z));c.rotate(PI/4-yaw);c.fillStyle=d.color;c.strokeStyle='#0c1621';c.lineWidth=1.6;c.fillRect(-3.6,-3.6,7.2,7.2);c.strokeRect(-3.6,-3.6,7.2,7.2);c.restore()
     }
-    missions?.drawMap(c);
+    street?.draw(c);missions?.drawMap(c);
     c.restore();c.save();c.translate(165,165);
     let grad=c.createRadialGradient(0,0,2,0,0,99);grad.addColorStop(0,'#abffedac');grad.addColorStop(1,'#abffed00');
     c.fillStyle=grad;c.beginPath();c.moveTo(0,0);c.lineTo(-65,-93);c.lineTo(65,-93);c.fill();
@@ -360,6 +374,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
       let district=pos.x>76?'East Bank':pos.x>35?'Riverfront':pos.x<-30?'Civic District':pos.z<-19?'Downtown':pos.z>22?'Midtown':'Central Park';
       if(overviewMode)district='City overview';
       if($('district').textContent!==district)$('district').textContent=district;
+      if(street?.active())return;
       const used=[];
       for(const d of doors.slice().sort((a,b)=>dist(a)-dist(b))){
         const n=dist(d),open=clamp((4.4-n)*.43,0,1);
@@ -372,6 +387,10 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
         if(show){used.push([x,y]);d.marker.style.left=x+'px';d.marker.style.top=y+'px';writeLabel(d.marker.firstElementChild,Math.round(n)+' m')}
       }
       if(destination)writeLabel($('routeText'),destination.place+' · '+Math.round(dist(destination))+' m');
+      if(!near&&!destination&&!overviewMode){
+        const vehicle=street.candidate();
+        if(vehicle)label=vehicle.bike?'Ride motorcycle':'Enter car'
+      }
       if(overviewMode)label='Follow character';
     }else{
       let best=Infinity;
@@ -384,7 +403,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
       label=near?'Inspect '+near.name:['About me','Browse projects','About WebMorph','Browse work','Browse skills','Contact Sujay'][room];
     }
     if(promptText!==label){
-      promptText=label;$('prompt').innerHTML='<kbd>E</kbd> '+label
+      promptText=label;$('prompt').innerHTML='<kbd>'+(['Ride motorcycle','Enter car'].includes(label)?'F':'E')+'</kbd> '+label
     }
     $('prompt').hidden=!label||!!destination||busy||!places.hidden||!settings.hidden;
   }
@@ -401,10 +420,29 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     $('cancelRoute').onclick=stopRoute;$('exit').onclick=()=>change(-1);
     $('inspect').onclick=()=>panel(doors[room].id);$('prompt').onclick=()=>overviewMode?follow():interact();
     document.querySelectorAll('[data-close]').forEach(b=>b.onclick=closeMenus);
+    street=installStreets({T,scene,plan,camera,actor,vehicles,people:pedestrians,notify,software:renderer.software,
+      allowed:()=>!busy&&!paused&&room<0&&!missions?.active()&&!missions?.opened()&&!portrait,
+      approach:(path,d)=>{
+        follow();stopRoute();release();touchTime=0;route=path;destination=d;
+        $('trip').hidden=false;lastHUD=-1
+      },
+      begin:()=>{
+        follow();release();stopRoute();near=null;jumpTime=Infinity;
+        hero.userData.lift=jumpCam=speedCam=0;
+        $('mapButton').disabled=true;
+        $('message').hidden=true;shadow.visible=false;lastHUD=-1
+      },
+      returnFoot:(x,z,a,view)=>{
+        release();heading=a;look=yaw=view;pitch=tilt=.18;zoom=camDist=4.32;
+        camY=ground(-1,x,z);pos.set(x,camY,z);hero.visible=shadow.visible=true;
+        hero.rotation.order='XYZ';hero.rotation.set(0,a,0);lagX=lagZ=0;
+        $('mapButton').disabled=false;lastHUD=-1;resize()
+      }
+    });
     place(-1,1,17.5,0);
     missions=installMissions({
       T,scene,plan,hero,camera,getRooms,release,closeMenus,stopRoute,place,openPortfolio:panel,notify,
-      blocked:()=>busy||paused,
+      blocked:()=>busy||paused||street.active(),
       aim:([x,z])=>{look=atan2(pos.x-x,pos.z-z);tilt=.20},
       walkTo:([x,z])=>{
         if(busy||paused)return;
@@ -424,7 +462,16 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     function key(e){
       if(paused||busy||winDialogOpen()||e.altKey||e.ctrlKey||e.metaKey)return;
       const k=e.key.toLowerCase();
+      if(street.active()){
+        if(!['f','e','escape','w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','c','q','r'].includes(k))return;
+        e.preventDefault();if(e.repeat)return;
+        if(k==='f'||k==='e'||k==='escape')street.exit();
+        else if(k==='c')street.resetView();
+        else keys.add(k);
+        return
+      }
       if(missions.keypress(e,k))return;
+      if(k==='f'&&!e.repeat){e.preventDefault();street.request();return}
       if(k===' '){
         if(e.target?.tagName==='BUTTON'&&e.target.matches(':focus-visible')&&!keys.size)return;
         e.preventDefault();if(!e.repeat)jump();return
@@ -457,7 +504,8 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     domEl.onpointermove=e=>{
       const p=points.get(e.pointerId);if(!p)return;
       const dx=e.clientX-p.x,dy=e.clientY-p.y;p.len+=hypot(dx,dy);touchTime=performance.now()/1000;
-      if(points.size===2){
+      if(street.active()){street.orbitBy(-dx*.006,dy*.003)}
+      else if(points.size===2){
         const other=[...points.values()].find(o=>o!==p),f=max(8,hypot(other.x-p.x,other.y-p.y))/max(8,hypot(other.x-e.clientX,other.y-e.clientY));
         if(overviewMode)camState.desiredRadius=clamp(camState.desiredRadius*f,18,340);else zoom=clamp(zoom*f,2.6,6.3)
       }else if(overviewMode){camState.desiredTheta-=dx*.006;camState.desiredPhi=clamp(camState.desiredPhi-dy*.006,.18,1.48)}
@@ -467,7 +515,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     domEl.onpointercancel=e=>points.delete(e.pointerId);
     domEl.onpointerup=e=>{
       const p=points.get(e.pointerId);points.delete(e.pointerId);
-      if(!p||p.len>6||room<0&&overviewMode||points.size||destination||busy)return;
+      if(street.active()||!p||p.len>6||room<0&&overviewMode||points.size||destination||busy)return;
       cursor.set(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2);
       ray.setFromCamera(cursor,camera);
       if(room>=0){
@@ -494,11 +542,14 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     $('sprint').onclick=()=>{$('sprint').setAttribute('aria-pressed',String(sprint=!sprint))}
   }
   function vehicleStep(v,mult,dt){
+    if(v.claimed){v.mesh.visible=false;return 0}
     const alongX=v.axis==='x',p=v.mesh.position;
     const ahead=(alongX?pos.x-p.x:pos.z-p.z)*v.dir,side=abs(alongX?pos.z-p.z:pos.x-p.x);
     let speed=v.baseSpeed*mult;
     if(side<2.6&&ahead>.05)speed=min(speed,max(0,(ahead-4.8)*1.85));
-    v.speed=mix(v.speed,speed,speed<v.speed?16:3,dt);
+    const headroom=street.slowTraffic(v);
+    speed=min(speed,headroom*2.7);
+    v.speed=min(headroom/max(dt,.00001),mix(v.speed,speed,speed<v.speed?16:3,dt));
     v.mesh.visible=(side>1.44||abs(ahead)>3.3)&&!(missions.driving()&&abs(p.z-82)<9);
     return v.speed*dt*v.dir
   }
@@ -510,6 +561,23 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     const u=clamp((px*dx+pz*dz)/max(.01,dx*dx+dz*dz),0,1);
     return hypot(px-u*dx,pz-u*dz)>.68+u*.27 && hypot(px-dx,pz-dz)>1.9
   },update(dt,time){
+    street.enable(!missions.active()&&room<0);
+    street.refresh(time);
+    if(street.active()){
+      const [steer,gas]=updateInput(true);
+      if(keys.has('q')||keys.has('r'))street.orbitBy(dt*(keys.has('q')?1.94:-1.94),0);
+      street.update(dt,time,steer,gas,keys.has(' '));
+      const ride=street.selected();
+      if(ride){
+        heading=ride.angle;yaw=street.yaw();
+        fill.position.set(pos.x+sin(yaw)*1.2,ride.y+2.47,pos.z+cos(yaw)*1.2);
+        cast.visible=false;
+        if(ride.bike)projectShadow(ride.y,time);
+        hud(time)
+      }
+      if(renderer.software)renderer.adjustDetail(!!ride&&(abs(ride.speed)>.02||ride.mount<1||ride.door>.001),time);
+      return
+    }
     if(missions.riding()){
       cast.visible=hero.visible=shadow.visible=false;
       missions.pilot(dt,time,...updateInput(true));

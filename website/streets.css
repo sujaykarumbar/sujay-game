@@ -1,0 +1,52 @@
+#streetPicks{display:flex;position:absolute;top:157px;left:26px;padding:5px 0;align-items:stretch}
+#streetPicks button{display:flex;align-items:center;gap:9px;justify-content:center;padding:9px 13px;border-radius:6px;font-weight:700;font-size:13px;text-align:left}
+#streetPicks button:hover{background:#ffffff16}
+#streetMenu #rearView:hover{background:#203745}
+#streetPicks button+button{border-left:1px solid #ffffff26;border-radius:0}
+#streetPicks svg{fill:none;stroke:var(--mint);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:29px}
+#streetPicks #takeCar svg{stroke:#ff986a}
+#streetPicks small{font:12px monospace;color:#c4d5de;margin-top:3px;display:block}
+#streetHUD,#pedals,.on-quest #streetPicks,.in-interior #streetPicks,.portrait #streetPicks,.in-vehicle #streetPicks,.in-vehicle #questButton,.in-vehicle #glass :is(#actions,#hints,#prompt,#markers,#jump,#sprint,#trip),.in-vehicle:not(.in-motion) #touch{display:none!important}
+.in-vehicle #glass #streetHUD{display:block!important}
+#streetMenu{position:absolute;right:26px;top:22px;display:flex;gap:10px}
+#streetMenu button{font-size:14px;min-width:100px;font-weight:bold;border-radius:11px;padding:13px 18px}
+#streetMenu button:disabled{opacity:.55}
+#rearView{background:var(--panel);border:var(--hair)}
+#rearView[aria-pressed=true]{color:var(--mint)}
+#roadMeter{position:absolute;bottom:24px;right:26px;padding:16px 18px;width:211px;color:#c7d5e2;font:12px monospace}
+#roadMeter>div{display:flex;align-items:center;justify-content:space-between}
+#roadMeter #driveType{color:var(--mint);letter-spacing:1px;text-transform:uppercase;font-weight:bold}
+#roadGear{background:#ffffff15;padding:3px 8px;border-radius:6px;color:#fff;font:bold 14px monospace}
+#roadMeter p{margin:0 0 9px}
+#roadSpeed{font:italic 800 56px/1 Arial,sans-serif;color:white;letter-spacing:-2px}
+#roadMeter .tach{height:5px;margin-bottom:10px;background:#ffffff23;border-radius:6px;overflow:hidden}
+#rpm{width:100%;background:linear-gradient(90deg,#49cdb1,#bffbcb 62%,#ffb258 85%,#ff5f48);height:100%;transform:scaleX(0);transform-origin:left}
+#driveHints{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);padding:14px;color:#e8f4f7;font-size:12px;white-space:nowrap}
+#driveHints kbd:not(:first-child){margin-left:10px}
+.in-vehicle #mapButton{pointer-events:none}
+.in-vehicle #glass #message{top:99px}
+@media(max-width:1050px){#driveHints{bottom:14px;font-size:11px}#roadMeter{bottom:85px}}
+@media(max-width:820px),(pointer:coarse){
+ #streetPicks{left:12px;top:130px}
+ #streetPicks button{font-size:12px;gap:7px;padding:6px 9px}
+ #streetPicks svg{width:24px}
+ #streetPicks small{font-size:10px}
+ body:not(.in-vehicle):not(.on-quest) #glass #mapButton{top:200px}
+ #streetMenu{right:12px;top:12px;gap:6px}
+ #streetMenu button{padding:10px 11px;min-width:0;font-size:12px}
+ #driveHints{display:none}
+ #roadMeter{top:76px;bottom:auto;right:12px;width:145px;font-size:10px;padding:9px 11px}
+ #roadMeter #driveType{letter-spacing:.3px}
+ #roadSpeed{font-size:32px}
+ #roadMeter .tach{height:4px;margin-bottom:6px}
+ #roadMeter p{margin:0 0 6px}
+ #roadGear{font-size:12px}
+ .in-vehicle #glass #mapButton{top:78px}
+ .in-vehicle.in-motion #glass #pedals{position:absolute;bottom:30px;right:18px;display:flex!important;gap:12px}
+ #pedals button{width:69px;height:83px;border-radius:24px;background:#091929d9;touch-action:none;border:1px solid #ffffff77;font-weight:bold;font-size:15px}
+ #pedals #accelerate{background:#84efd6e8;color:#052224}
+ #pedals button:active{transform:translateY(3px);filter:brightness(1.23)}
+ .in-vehicle #glass #message{top:198px}
+}
+@media(max-height:510px){#streetPicks{top:63px;left:180px}#streetPicks small{display:none}#roadMeter{top:54px}#pedals button{height:66px}.in-vehicle #glass #message{top:66px}}
+@media(max-width:370px){#streetMenu #rearView{font-size:11px;padding:7px}#streetMenu button{font-size:11px;padding:8px}.in-vehicle #location{max-width:43%}#pedals button{width:60px}}

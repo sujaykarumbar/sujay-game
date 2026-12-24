@@ -64,5 +64,19 @@ function test(){
       if(j===99)assert.equal(pose.height,0)
     }
   }
-  console.log('720 locomotion and 300 jump poses, all 4 clips, CPU skinning matches Three.js on sampled vertices')
+  for(const bike of [false,true])for(const side of [-1,1])for(let j=0;j<=60;j++){
+    const seat=Math.sin(Math.PI*j/60);
+    actor.root.position.set(0,(bike?-.029:-.53)*seat,0);
+    actor.animate(0,1/60,j/60,0,{seat,bike,arc:Math.sin(Math.PI*seat),side,power:0,steer:0,rest:0,doorReach:0});
+    actor.root.updateMatrixWorld(true);
+    const top=limits(hair)[1];
+    assert(Number.isFinite(top));
+    if(j!==30)continue;
+    const wrist=model.scene.getObjectByName('wristL').getWorldPosition(new T.Vector3());
+    console.log(bike?'Motorcycle':'Coupe',side,'head',top.toFixed(3),'wrist',wrist.toArray().map(a=>a.toFixed(3)));
+    if(!bike)assert(top<1.27,'car roof clearance');
+    const grip=bike?new T.Vector3(-.318,1.056,-.55):new T.Vector3(-.146,.763,-.502);
+    assert(wrist.distanceTo(grip)<.065,'hand within reach of vehicle controls')
+  }
+  console.log('720 locomotion, 300 jump and 244 riding poses, all 4 clips, CPU skinning matches Three.js on sampled vertices')
 }

@@ -27,6 +27,60 @@ function makeSujay(T) {
     base.copy(bone.quaternion);
     bone.quaternion.multiply(offset.setFromEuler(angle.set(x,y,z)))
   }
+  // Solve each limb in the player's local frame. The elbow/knee pole keeps the
+  // joint bending in the same direction as it approaches the grip or footrest.
+  const v3=(...xyz)=>new T.Vector3(...xyz);
+  function anchor(a){return root.worldToLocal(a.getWorldPosition(v3()))}
+  function pointBone(b,child,goal){
+    const local=b.parent.worldToLocal(root.localToWorld(goal.clone())).sub(b.position).normalize();
+    const current=child.position.clone().normalize().applyQuaternion(b.quaternion);
+    b.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(current,local));
+    b.updateWorldMatrix(false,true)
+  }
+  function reach(first,mid,last,target,pole,weight){
+    if(weight<=0)return;
+    const a=joints.get(first)?.bone,b=joints.get(mid)?.bone,c=rig.getObjectByName(last);
+    if(!a||!b||!c)return;
+    const start=anchor(a),end=anchor(c).lerp(target,weight);
+    const axis=end.clone().sub(start),l1=b.position.length(),l2=c.position.length();
+    const d=T.MathUtils.clamp(axis.length(),Math.abs(l1-l2)+.001,l1+l2-.001);
+    axis.normalize();
+    const span=(d*d+l1*l1-l2*l2)/(2*d),height=Math.sqrt(Math.max(0,l1*l1-span*span));
+    pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+    const bendTo=start.clone().addScaledVector(axis,span).addScaledVector(pole,height);
+    // Fade the pole correction so the first and last frames coincide with walking.
+    const prev=anchor(b);bendTo.lerp(prev,1-weight);
+    pointBone(a,b,bendTo);pointBone(b,c,end)
+  }
+  function seatPose(p){
+    const {seat,bike,side,arc,steer,rest,power}=p;
+    const lean=bike?.37+.14*power:-.1+.03*power;
+    for(const [name,k] of [['spine03',.7],['spine01',.3],['head',-.79]]){
+      const joint=joints.get(name);
+      if(joint)joint.bone.quaternion.multiply(offset.setFromEuler(angle.set(lean*seat*k,-steer*seat*.09,-arc*side*.072)))
+    }
+    rig.updateWorldMatrix(true,true);
+    for(const suffix of ['L','R']){
+      const s=suffix==='L'?-1:1,outer=s!==side;
+      const swing=bike&&outer?arc:0,down=bike&&s===side?rest:0;
+      // Keep the grips on the rotating fork and inclined steering column.
+      const turn=-(bike?.26:.95)*steer;
+      const grip=bike?v3(s*.318*Math.cos(turn)+.34*Math.sin(turn),1.085,-.55-s*.318*Math.sin(turn)):
+        v3(s*.146*Math.cos(turn),1.293+s*.13*Math.sin(turn),-.502-s*.066*Math.sin(turn));
+      const ankle=bike?v3(s*(.246+.102*down+.42*swing),.352-.258*down+.56*swing,-.007+.38*swing):
+        v3(s*.126,.82,-.62);
+      const legWeight=bike?(outer?Math.max(seat,arc):seat):Math.max(seat,arc*(outer?.81:.46));
+      reach('upperleg01'+suffix,'lowerleg01'+suffix,'foot'+suffix,ankle,v3(s*(bike?.15:.02),.21,-1),legWeight);
+      const foot=joints.get('foot'+suffix)?.bone;
+      if(foot&&legWeight>0){
+        const q=foot.parent.getWorldQuaternion(new T.Quaternion()).invert().multiply(root.getWorldQuaternion(new T.Quaternion()));
+        q.multiply(offset.setFromEuler(angle.set(bike?-.105:.17,Math.PI,0)));
+        foot.quaternion.slerp(q,legWeight)
+      }
+      if(!bike&&!outer&&p.doorReach>0)grip.lerp(v3(-side*.49,.866,-.19),p.doorReach);
+      reach('upperarm01'+suffix,'lowerarm01'+suffix,'wrist'+suffix,grip,v3(s*.45,-1,.22),Math.max(seat,p.doorReach&&!outer?p.doorReach:0))
+    }
+  }
   function animate(speed,dt,time,turn,pose={}){
     if(!mixer){spare.animate(speed,dt,time,turn,pose);return}
     const {air=0,crouch=0,phase:flight=0}=pose;
@@ -65,6 +119,7 @@ function makeSujay(T) {
       bend('upperarm01'+side,s*air*.51+.26*crouch,.025*s*accel,s*air*.25);
       bend('lowerarm01'+side,-.48*air-.19*crouch)
     }
+    if(pose.seat||pose.arc||pose.doorReach)seatPose(pose);
   }
   function ready(gltf){
     const model=gltf.scene;
@@ -272,6 +327,15 @@ function makeFallback(T) {
       elbow.rotation.set(.24+blend*(.2+.85*run+.115*arm),s*.15,0);
       palm.rotation.x=.08-.16*run+.06*blend*arm;
       palm.rotation.z=s*(.084+.026*breath+.09*blend);
+      if(pose.seat){
+        const {seat,bike,side,arc}=pose;
+        thigh.rotation.x+=(bike?.96:1.51)*seat+(s!==side?arc*.85:0);
+        shin.rotation.x-=(bike?1.4:.86)*seat;
+        thigh.rotation.z+=s*(bike?.31:.043)*seat;
+        foot.rotation.x-=thigh.rotation.x+shin.rotation.x;
+        shoulder.rotation.x+=seat*.85;elbow.rotation.x+=seat*.68;
+        chest.rotation.x-=seat*(bike?.153:-.055)
+      }
     })
   }
   return {root,animate}

@@ -6,6 +6,18 @@
 
 Aurelia is a static Three.js portfolio. The character starts in Central Park. Six buildings lead to walkable interiors, with a brief fade at each entrance.
 
+## Free-roam driving
+
+Choose **Drive car** or **Ride bike** near the top left of the screen. Sujay walks to the nearest accessible vehicle and gets in. Four sports cars and four motorcycles are parked around the city. The radar shows orange dots for cars and mint dots for motorcycles.
+
+- Press **F** near a vehicle or tap its prompt. A passing car or taxi can also be flagged down where there is space. It switches to the detailed coupe model in the same paint colour.
+- Use **W / S** to accelerate, brake and reverse. Steer with **A / D**. Arrow keys also work. Hold **Space** for the handbrake.
+- Drag to look around, use **Rear view** to look behind and press **C** to centre the camera.
+- On mobile, steer with the joystick and hold a pedal to accelerate or brake.
+- Press **F** or select **Exit car** or **Dismount** to brake and step out. Leave space by at least one side. Your vehicle stays parked until the page reloads.
+
+You can drive between all six buildings and across the bridges. Get out to walk inside or start a mission.
+
 ## Optional missions
 
 Choose **Missions** or press **J**. Select any card to jump to its starting location. During a challenge, the mission banner or J opens the board. Choose Resume, End mission or Free roam. Navigating to a different building ends the current challenge. All six rooms and the portfolio navigation remain accessible without earning XP.
@@ -20,7 +32,7 @@ Choose **Missions** or press **J**. Select any card to jump to its starting loca
 | Client Match | Read three sample briefs and choose the corresponding WebMorph sites with a tap or keys 1–3. | 150 XP |
 | Signal Sync | Follow the flashing pads with a tap or keys 1–4. Use Show pattern to watch again. | 200 XP |
 
-In vehicle missions, move to start and release the controls to cruise. The arrow keys and touch joystick work too. Align or Space guides you through the next checkpoint for a two-second penalty. Taking manual control cancels that assist. Press J or Escape to pause. These are guided courses with steering along a fixed route. Free roam is on foot.
+In vehicle missions, move to start and release the controls to cruise. The arrow keys and touch joystick work too. Align or Space guides you through the next checkpoint for a two-second penalty. Taking manual control cancels that assist. Press J or Escape to pause. These checkpoint courses follow fixed routes. In free roam you choose your route.
 
 Use Run on the outdoor mission banner for help reaching the next checkpoint or laptop. In Vault Run, Find guides the character to the drive. If an obstacle blocks the path, guidance starts again at the room entrance. Optional sound cues are off by default. Replays can improve your best time. Completed missions, the best lap and preferences are saved in this browser on this domain when local storage is available. Finish any four missions for the gold trail. Finish all seven for the prism trail and 1,500 XP. Toggle the trail from the board. Older four-mission saves still work.
 
@@ -58,6 +70,7 @@ The production branch is `main`. This site needs no tokens or environment variab
 - city.html contains the city, surroundings, lighting, vehicles and room geometry.
 - world.js defines the collision shapes, navigation and six room entrances.
 - character.js models and animates Sujay. play.js manages the camera, movement and interactions.
+- streets.js handles free-roam driving and vehicle access. rides.js builds the vehicles and streets.css styles the driving controls.
 - game.css styles the controls. cpu.js supplies a simplified fallback for devices without WebGL.
 - assets contains the local artwork and textures. three.min.js is bundled with THREE-LICENSE.txt.
 
