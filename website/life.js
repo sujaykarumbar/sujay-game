@@ -1,4 +1,9 @@
 'use strict';
+// Pixel caps avoid expensive high-DPI startup on phones and 4K displays.
+function displayBudget(w,h,dpr,compact,quality){
+ const cap=(compact?[800000,420000,1370000]:[2020000,970000,3360000])[quality];
+ return Math.min([compact?1.45:1.4,.86,1.8][quality],dpr||1,Math.sqrt(cap/Math.max(w*h,1)))
+}
 function installAtmosphere({T,scene,renderer,camera,skyUniforms,applyTimeOfDay,refreshSky,sunLight,roadSurfaces,btnWeather,read,timeSlider}){
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
  let cycle=!reduced,storm=false,tickAt=0,litAt=0,last=-1,ratio=1,quality=0,avg=1/60,prev=0;
@@ -17,16 +22,23 @@ function installAtmosphere({T,scene,renderer,camera,skyUniforms,applyTimeOfDay,r
   }
  }
  const qualityNames=['Adaptive','Performance','High'];
- function resolution(){
+ const compact=matchMedia('(pointer:coarse)').matches||navigator.deviceMemory<=4;
+ let ceiling=1,fastFrames=0,slowFrames=0;
+ function resolution(resize=false){
    if(renderer.software)return;
-   ratio=[Math.min(1.4,devicePixelRatio),.78,Math.min(1.7,devicePixelRatio)][quality];
-   renderer.setPixelRatio(ratio);renderer.shadowMap.enabled=quality!==1&&(quality===2||innerWidth>740);
-   renderer.shadowMap.needsUpdate=true
+   const previous=ceiling;
+   ceiling=displayBudget(innerWidth,innerHeight,devicePixelRatio,compact,quality);
+   ratio=resize&&quality===0?ceiling*ratio/previous:ceiling;
+   renderer.setPixelRatio(ratio);
+   renderer.shadowMap.enabled=quality===2||(!quality&&!compact&&innerWidth>840);
+   renderer.shadowMap.needsUpdate=true;
+   fastFrames=slowFrames=prev=0;avg=1/60;
  }
+ window.addEventListener('resize',()=>resolution(true));
  function wet(){
   const rain=read()[1];if(!rain)storm=false;
   skyUniforms.overcast.value=rain?storm?1:.65:0;
-  for(const m of roadSurfaces){m.roughness=rain?.21:.84;m.metalness=rain?.43:.065;m.envMapIntensity=rain?1.35:.6;m.color.set(m===roadSurfaces[0]?rain?0x1a2331:0x2b3038:rain?0x8999ad:0xffffff)}
+  for(const m of roadSurfaces){m.roughness=rain?.21:.84;m.metalness=rain?.43:.065;m.envMapIntensity=rain?1.35:.6;m.color.set(rain?0x8294aa:0xffffff)}
   document.body.classList.toggle('storm',storm)
  }
  btnWeather.addEventListener('click',wet)
@@ -36,12 +48,20 @@ function installAtmosphere({T,scene,renderer,camera,skyUniforms,applyTimeOfDay,r
  function weather(n){if(Boolean(n)!==read()[1])btnWeather.click();storm=n===2;wet()}
  function tick(dt,t){
    skyUniforms.cloudTime.value=t;
-   if(prev)avg+=(Math.min(.18,t-prev)-avg)*.04;
+   if(prev && t-prev>0 && t-prev<.25)avg+=(Math.min(.09,t-prev)-avg)*.07;
    prev=t;
-   if(!renderer.software&&!quality&&t>litAt){
-     const n=Math.min(Math.min(1.4,devicePixelRatio),Math.max(.65,ratio+(avg>.032?-.12:avg<.019?.08:0)));
-     if(Math.abs(n-ratio)>.05){renderer.setPixelRatio(n);ratio=n}
-     litAt=t+2.6
+   // Only react to sustained load. Isolated frame stalls or returning from
+   // the racing game shouldn't churn GPU buffers or shadow shader variants.
+   if(!renderer.software&&!quality){
+     slowFrames=avg>.026?slowFrames+1:0;
+     fastFrames=avg<.0185?fastFrames+1:0;
+     if(t>litAt&&(slowFrames>=15||fastFrames>=105)){
+       const floor=ceiling*.56;
+       const n=Math.min(ceiling,Math.max(floor,ratio*(slowFrames?.84:1.08)));
+       if(Math.abs(n-ratio)>.013){ratio=n;renderer.setPixelRatio(n)}
+       litAt=t+(slowFrames?1.35:3.2);
+       slowFrames=fastFrames=0
+     }
    }
    tickAt+=dt;
    if(cycle&&tickAt>=.55){applyTimeOfDay(read()[0]+tickAt/40);tickAt=0}

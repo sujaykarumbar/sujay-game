@@ -1,0 +1,85 @@
+/* The game always uses the entire viewport. A landscape iframe gives the HUD,
+   WebGL canvas and pointer hit testing the same coordinate system. */
+html,body{width:100%;overscroll-behavior:none}
+#world{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;isolation:isolate;container-type:inline-size;overflow:hidden;background:#0a1823}
+#world iframe,#arcade{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+#arcade[hidden],body.racing .topbar,body.gamePanel .topbar{display:none}
+body.racing #city{visibility:hidden;pointer-events:none}
+#arcade{background:#0b1120}
+#raceLoading{position:absolute;inset:42% 0 auto;text-align:center;font-weight:600}
+@media (orientation:portrait) and (any-pointer:coarse),(orientation:portrait) and (max-width:760px){
+ #world{inset:0 auto auto 100%;width:100vh;width:100dvh;height:100vw;height:100dvw;transform:rotate(90deg);transform-origin:0 0}
+}
+.topbar,#raceControls{position:absolute;left:calc(50% - 68px);top:22px;transform:translateX(-50%);width:max-content;max-width:100%;height:auto;gap:10px;padding:5px;display:flex;align-items:center;background:#071520ee;border:1px solid #bce1ff42;box-shadow:0 5px 18px #04102033;border-radius:14px;z-index:11}
+.topbar nav,.topbar .header-actions a,#phoneButton kbd,#tourLink{display:none}
+.topbar .brand{margin:0 6px 0 3px;font-size:14px;letter-spacing:.02em;gap:8px}
+.topbar .brand small{font-size:8px;letter-spacing:.07em;margin-top:2px}
+.topbar .brand-mark{width:35px;height:35px;display:grid}
+.topbar .header-actions{display:flex;gap:4px}
+#world .header-actions button,#raceControls button{display:flex;align-items:center;justify-content:center;gap:6px;border-radius:9px;height:38px;min-width:38px;padding:0 10px;white-space:nowrap;font-size:13px;font-weight:650;border:1px solid #ffffff12}
+#world button:hover{filter:brightness(1.15)}
+#world #raceButton{background:#ff844e;color:#211810;order:3}
+#world #expand{background:#293a47;color:#eafbff;order:5;padding:0}
+#world #directory{order:1}
+#world #watch{order:4}
+#world #phoneButton{order:2}
+#world #expand[hidden]{display:none}
+#raceControls{top:auto;bottom:calc(6px + env(safe-area-inset-bottom));left:50%;padding:3px;gap:4px;border-radius:10px;background:#071520cc}
+#raceControls button{height:30px;border-radius:7px}
+#raceControls #cityReturn{color:#d9fff6;background:#205353}
+@container (max-width:1250px){.topbar .brand{display:none}}
+@container (max-width:1075px){
+ #world #watch span,#world #phoneButton span{display:none}
+ #world #watch,#world #phoneButton{padding:0;width:38px}
+ .topbar{top:13px;left:calc(50% - 50px)}
+}
+@container (max-width:830px){
+ #world #directory span{display:none}
+ #world .header-actions button{padding:0;min-width:35px;height:34px}
+ #world #raceButton{padding:0 8px}
+ #world #watch,#world #phoneButton{width:35px}
+ .topbar{padding:3px;top:12px;left:calc(50% - 36px)}
+}
+@container (max-width:650px){
+ #world #raceButton span{display:none}
+ #world #raceButton{padding:0}
+ .topbar{left:calc(50% - 24px)}
+ .topbar .header-actions{gap:2px}
+}
+@container (max-width:500px){
+ .topbar{top:5px;left:50%}
+}
+@media (max-height:510px) and (orientation:landscape){.topbar{top:10px}}
+@media (prefers-reduced-motion:no-preference){.header-actions button{transition:filter .18s,background-color .18s}}
+
+#screenNote{position:absolute;top:15%;background:#091922ed;color:#fff;z-index:14;left:50%;transform:translateX(-50%);font-size:13px;border-radius:12px;padding:12px 17px;text-align:center;pointer-events:none}
+#world #tourLink{display:none}
+@container (min-width:1470px){#world #tourLink{display:flex}}
+@container (min-width:821px) and (max-width:970px){
+ #world #directory span,#world #raceButton span{display:none}
+ .topbar{left:calc(50% - 45px)}
+}
+@container (max-width:740px){
+ .topbar{left:calc(50% - 25px)}
+ #world #raceButton span{display:none}
+}
+@container (max-width:820px){
+ body.driveView .topbar{left:auto;right:12px;transform:none}
+ body.galleryView .topbar{left:calc(50% - 40px)}
+}
+@container (max-width:520px){
+ .topbar{top:4px;left:50%}
+ body.galleryView .topbar{left:50%}
+ body.driveView .topbar{top:4px}
+}
+@media (pointer:coarse),(max-height:510px) and (orientation:landscape){
+ body.driveView .topbar{left:auto;right:12px;transform:none}
+ .topbar{top:12px}
+}
+
+@media (max-height:510px),(pointer:coarse){
+ @container (min-width:741px) and (max-width:970px){
+  #world #raceButton span{display:inline}
+  #world #raceButton{padding-inline:9px}
+ }
+}

@@ -99,13 +99,14 @@ document.addEventListener('click',async e=>{
    catch{$('modal-reward').textContent=email}
  }
 });
-function screen(on){document.body.classList.toggle('screening',on)}
+function cinemaScreen(on){document.body.classList.toggle('screening',on)}
 function watch(){
  if(dialog.open)return;
  frame.focus();frame.contentWindow.postMessage({type:'cinema'},location.origin)
 }
 $('watch').onclick=watch;
 frame.addEventListener('load',()=>{
+ if(!frame.getAttribute('src')||frame.contentWindow.location.href==='about:blank')return;
  $('watch').disabled=false;
  if(new URLSearchParams(location.search).get('cinema')==='1')watch()
 });
@@ -115,7 +116,7 @@ $('close').onclick=$('return').onclick=()=>dialog.close();
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 window.addEventListener('message',e=>{
  if(e.source!==frame.contentWindow||e.origin!==location.origin)return;
- if(e.data?.type==='screening')screen(!!e.data.active);
+ if(e.data?.type==='screening')cinemaScreen(!!e.data.active);
  else if(e.data?.type==='room')room=e.data.index;
  else {if(e.data==='tour')tourStep=0;openPanel(e.data)}
 });

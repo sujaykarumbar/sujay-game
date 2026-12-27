@@ -1,0 +1,30 @@
+{
+  "id": "/",
+  "name": "Sujay S G — Aurelia",
+  "short_name": "Aurelia",
+  "description": "Walk Sujay's portfolio city or race on the coast.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#071520",
+  "theme_color": "#071520",
+  "icons": [
+    {
+      "src": "assets/sujay.webp",
+      "sizes": "1254x1254",
+      "type": "image/webp",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Storm Coast Racer",
+      "url": "/?game=racer"
+    },
+    {
+      "name": "Cinematic",
+      "url": "/?cinema=1"
+    }
+  ]
+}

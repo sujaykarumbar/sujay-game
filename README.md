@@ -2,9 +2,19 @@
 
 **Sujay S G — Beyond the Code**
 
-[Play the portfolio](https://sujay-game.vercel.app) · [Watch the cinematic](https://sujay-game.vercel.app/?cinema=1) · [Import into Vercel](https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2Fsujaykarumbar%2Fsujay-game)
+[Play the portfolio](https://sujay-game.vercel.app) · [Storm Coast Racer](https://sujay-game.vercel.app/?game=racer) · [Watch the cinematic](https://sujay-game.vercel.app/?cinema=1) · [Import into Vercel](https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2Fsujaykarumbar%2Fsujay-game)
 
 Aurelia is a Three.js portfolio with a static solo game and an optional multiplayer server. The character starts in Central Park. Six buildings lead to walkable interiors, with a brief fade at each entrance.
+
+## Fullscreen play and Storm Coast Racer
+
+The game fills the window from the start. On a phone held upright it rotates the playfield, touch controls and camera together. The first gameplay gesture requests native fullscreen and a landscape orientation lock. A browser can decline either request. Use the corners icon to toggle fullscreen. An installed app can also use the fullscreen and landscape preferences in `website/game.webmanifest`.
+
+Choose **Race** (the checkered flag), select a mission, route and weather, then press **Start engine**. Use the on-screen driving controls or WASD / arrows and Space for nitro. **← City** exits the race and restores the current city session. The city simulation pauses while the race is active. Opening the [race directly](https://sujay-game.vercel.app/?game=racer) defers city loading until you return.
+
+`website/storm-coast.html` is the byte-for-byte browser build from `assets/index.html` inside StormCoastRacer-source.zip. Only that web asset is distributed here. Its Android wrapper and signing files are excluded. The original build runs directly on WebGL. On devices without WebGL, the game launcher supplies an external software renderer for simpler lighting and scenery. Use the portfolio link above for this compatibility mode.
+
+For slower hardware, open **Phone → City** and switch the graphics setting to **Performance**. Adaptive quality caps the pixel count and follows sustained changes in frame time. The CPU renderer uses a separate motion resolution. Actual frame rates depend on hardware, scene and browser.
 
 ## Cinematic
 
@@ -110,6 +120,9 @@ The production branch is `main`. This site needs no tokens or environment variab
 
 - index.html, style.css and portfolio.js contain the navigation and portfolio entries.
 - city.html contains the city, surroundings, lighting, vehicles and room geometry.
+- surfaces.js creates shared road, paving and building materials and batches the distant skyline. landscape.js creates the layered canopy geometry.
+- launcher.js and screen.css handle landscape, fullscreen and switching games. racer-display.js connects the race to the software renderer when hardware rendering is unavailable.
+- Run `npm test` for the game and integration checks, including a byte integrity check on the racer, geometry validation and mobile display budgets.
 - world.js defines the collision shapes, navigation and six room entrances.
 - character.js models and animates Sujay. play.js manages the camera, movement and interactions.
 - streets.js handles free-roam driving and vehicle access. rides.js builds the vehicles and streets.css styles the driving controls.

@@ -20,7 +20,25 @@ function makeSujay(T) {
     if(button)button.title=state==='loading'?'Loading 3D character…':state==='ready'?'View Sujay · V':'View lightweight character · V';
   }
   const joints=new Map(),offset=new T.Quaternion(),angle=new T.Euler();
-  let accel=0,glance=0;
+  let accel=0,glance=0,follow=0,balance=0,life=0,blinkAt=2.82,blinkNumber=0;
+  const eyelids=[];
+  // A blink is a quick close followed by a slower recovery. Compress each
+  // local lid to its own centre before skinning, on the same UVs as the face.
+  function expression(dt){
+    life+=dt;
+    if(life>blinkAt+.24){blinkAt=life+[3.16,4.14,2.63,5.19][blinkNumber++%4]}
+    const u=life-blinkAt,closed=smooth(u,0,.071)*(1-smooth(u,.073,.207));
+    for(const eye of eyelids){
+      if(eye.closed===closed)continue;
+      eye.closed=closed;
+      const p=eye.position;
+      for(let i=0;i<p.count;i++){
+        const y=eye.initial[i],height=y-eye.center;
+        p.setY(i,y-closed*(height*.895+.001))
+      }
+      p.needsUpdate=true
+    }
+  }
   function bend(name,x=0,y=0,z=0){
     const joint=joints.get(name);if(!joint)return;
     const {bone,base}=joint;
@@ -117,6 +135,7 @@ function makeSujay(T) {
   function animate(speed,dt,time,turn,pose={}){
     if(!mixer){spare.animate(speed,dt,time,turn,pose);return}
     const {air=0,crouch=0,phase:flight=0}=pose;
+    expression(dt);
     const impulse=Math.max(-1,Math.min(1,(speed-rate)*.85));
     accel+=(impulse-accel)*(1-Math.exp(-dt*7));
     glance+=((turn||0)*.35-glance)*(1-Math.exp(-dt*14));
@@ -139,9 +158,18 @@ function makeSujay(T) {
     mixer.update(0);
     const lean=accel*.13+crouch*.26+air*.144+run*.047;
     rig.position.y=-.081*crouch*crouch;
-    bend('spine03',lean*.64,glance*.29,-bank*.66);
-    bend('spine01',lean*.36,glance*.2,-bank*.38);
-    bend('head',-lean*.65+.011*Math.sin(breath*4*Math.PI),glance*.74,bank*.51);
+    // Lead turns with the eyes and neck. The shoulders trail the planted leg.
+    // Decay these offsets through jump, mount and landing transitions.
+    const walking=pose.seat||pose.sit||pose.swim||pose.glide?0:moving*(1-air);
+    const cycle=phase*Math.PI*2;
+    const swing=Math.sin(cycle)*walking,inhale=Math.sin(breath*Math.PI*2);
+    follow+=(glance-follow)*(1-Math.exp(-dt*6.4));
+    balance+=((.05*walking*Math.sin(cycle+.7)+.076*accel*walking)-balance)*(1-Math.exp(-dt*11));
+    bend('spine03',lean*.64,follow*.32+.026*swing,-bank*.66+balance*.22);
+    bend('spine01',lean*.36+inhale*.008,glance*.23-.012*swing,-bank*.38+balance*.37);
+    const gaze=(1-moving)*.066*Math.sin(life*1.04)*Math.sin(life*.42);
+    bend('neck02',-.13*lean+.008*inhale,glance*.34+gaze*.48,bank*.22-balance*.14);
+    bend('head',-lean*.53+.011*Math.sin(breath*4*Math.PI),glance*.56+gaze*.52,bank*.4-balance*.29);
     for(const side of ['L','R']){
       const s=side==='L'?1:-1;
       const tuck=air*(.61+.26*s+.13*Math.cos(flight*Math.PI));
@@ -149,8 +177,10 @@ function makeSujay(T) {
       bend('upperleg01'+side,-tuck-.44*crouch);
       bend('lowerleg01'+side,knee+.88*crouch);
       bend('foot'+side,tuck-knee-.44*crouch+.24*air);
+      bend('clavicle'+side,walking*run*.025*Math.cos(cycle)*s,walking*s*.032*accel,-s*(.011*inhale+.014*walking));
       bend('upperarm01'+side,s*air*.51+.26*crouch,.025*s*accel,s*air*.25);
-      bend('lowerarm01'+side,-.48*air-.19*crouch)
+      bend('lowerarm01'+side,-.48*air-.19*crouch-.042*run*walking);
+      bend('wrist'+side,.056*s*walking*Math.cos(cycle-.67),0,-.03*balance)
     }
     footfalls(pose.footing&&moving>.43&&!crouch&&!air&&!pose.sit,jog,moving,turn);
     if(pose.seat||pose.arc||pose.doorReach)seatPose(pose);
@@ -178,11 +208,7 @@ function makeSujay(T) {
         joints.get('head')?.bone.quaternion.multiply(offset.setFromEuler(angle.set(.009*nod,.036*nod*(1-moving),0)))
       }
     }
-    const shut=Math.max(.06,Math.min(1,Math.abs(breath-.63)*46));
-    for(const name of ['Eye1','Eye-1']){
-      const eye=rig.getObjectByName(name);
-      if(eye)eye.visible=shut>.58
-    }
+
   }
   function ready(gltf){
     const model=gltf.scene;
@@ -191,17 +217,38 @@ function makeSujay(T) {
       if(!obj.isMesh)return;
       obj.frustumCulled=false;obj.castShadow=false;obj.receiveShadow=true;
       obj.userData.actor=true;
+      const eye=obj.name.startsWith('Eye');
+      const hair=/^(Curls|Hair)$/.test(obj.name);
+      const skin=/^(Portrait|Skin)$/.test(obj.name);
+      const cloth=obj.name==='Oxford';
+      if(eye){
+        const position=obj.geometry.attributes.position;
+        const initial=Float32Array.from({length:position.count},(_,i)=>position.getY(i));
+        eyelids.push({position,initial,center:(Math.max(...initial)+Math.min(...initial))*.5,closed:0});
+        obj.material=obj.material.clone()
+      }
       const mat=obj.material;
+      mat.roughness=eye?.27:hair?.54:skin?.69:cloth?.86:.53;
+      mat.envMapIntensity=eye?.88:hair?.4:cloth?.25:.45;
       mat.toneMapped=false;
       // Local scene uses legacy linear output. Retain the portrait's sRGB
       // response, with a low fill so faces are visible in shaded interiors.
+      const surface=skin?'skin':eye?'eyes':hair?'hair':cloth?'cloth':'leather';
+      const finish={
+        skin:'vec3(.041,.016,.01)*rim + diffuseColor.rgb*.025',
+        eyes:'vec3(.024,.026,.028)*rim',
+        hair:'vec3(.026,.025,.024)*rim*(.79+.21*sin(vUv.x*523.0))',
+        cloth:'diffuseColor.rgb*(rim*.23+.017*sin(vUv.x*693.)*sin(vUv.y*1039.))',
+        leather:'vec3(.012)*rim'
+      }[surface];
       mat.onBeforeCompile=shader=>{
         shader.fragmentShader=shader.fragmentShader.replace(
           'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
-          'gl_FragColor = vec4( pow(max(vec3(0.0), outgoingLight * 0.53 + diffuseColor.rgb * 0.62), vec3(0.454545)), diffuseColor.a );'
+          'float rim = pow(1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),2.75);'+
+          'gl_FragColor = vec4( pow(max(vec3(0.0), outgoingLight * 0.55 + diffuseColor.rgb * 0.59 + '+finish+'), vec3(0.454545)), diffuseColor.a );'
         )
       };
-      mat.customProgramCacheKey=()=> 'sujay-studio';
+      mat.customProgramCacheKey=()=> 'sujay-studio-'+surface;
     });
     const next=new T.AnimationMixer(model);
     const actions=['idle','walk','run','sprint'].map(name=>{
@@ -210,7 +257,7 @@ function makeSujay(T) {
     });
     rig=model;mixer=next;clips=actions;
     model.traverse(bone=>{
-      if(bone.isBone&&/^(spine03|spine01|head|(?:upperleg01|lowerleg01|foot|upperarm01|lowerarm01)[LR])$/.test(bone.name))
+      if(bone.isBone&&/^(spine03|spine01|neck02|head|(?:clavicle|wrist|upperleg01|lowerleg01|foot|upperarm01|lowerarm01)[LR])$/.test(bone.name))
         joints.set(bone.name,{bone,base:bone.quaternion.clone()})
     });
     animate(0,0,0,0);

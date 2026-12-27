@@ -497,7 +497,7 @@
 .chip-btn{font-size:12px}.hud-dock .dock-row:last-child button{font-size:14px;padding:9px 16px}
 @media(max-width:1000px),(max-height:560px){.dock-row{justify-content:start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;max-width:100%}.dock-row>*{flex-shrink:0}.hud-dock,.interior-dock{padding:10px;bottom:10px}.interior-top{flex-direction:column;gap:6px}.interior-actions{flex-wrap:wrap;gap:5px}.interior-desc,.hud-subtitle{display:none}.hud-header{max-width:62vw}.interior-card{padding:10px}.interior-title{font-size:15px}.icon-btn{font-size:11px;padding:8px}.chip-btn{white-space:nowrap}}
 </style>
-<link rel="stylesheet" href="game.css"><script src="world.js"></script><script src="district.js"></script><script src="GLTF128.js"></script><script src="character.js"></script><script src="catalog.js"></script><script src="displays.js"></script><link rel="stylesheet" href="missions.css"><script src="quests.js"></script><script src="mission-art.js"></script><script src="rides.js"></script><script src="missions.js"></script><link rel="stylesheet" href="streets.css"><script src="streets.js"></script><link rel="stylesheet" href="cityplus.css"><script src="life.js"></script><script src="multiplayer.js"></script><script src="dispatch.js"></script><script src="phone.js"></script><script src="play.js"></script><script src="cinema.js"></script></head>
+<link rel="stylesheet" href="game.css"><script src="landscape.js"></script><script src="surfaces.js"></script><script src="world.js"></script><script src="district.js"></script><script src="GLTF128.js"></script><script src="character.js"></script><script src="catalog.js"></script><script src="displays.js"></script><link rel="stylesheet" href="missions.css"><script src="quests.js"></script><script src="mission-art.js"></script><script src="rides.js"></script><script src="missions.js"></script><link rel="stylesheet" href="streets.css"><script src="streets.js"></script><link rel="stylesheet" href="cityplus.css"><script src="life.js"></script><script src="multiplayer.js"></script><script src="dispatch.js"></script><script src="phone.js"></script><script src="play.js"></script><script src="cinema.js"></script></head>
 <body><script>window.addEventListener('error',()=>{const loader=document.querySelector('#loader');if(loader&&!loader.classList.contains('hidden')){loader.innerHTML='<p>City unavailable. Enable WebGL or use Portfolio above.</p>';}})</script>
   <div id="loader">
     <div class="loader-ring"></div>
@@ -620,10 +620,11 @@
 
       const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.065, 1200);
 
-      const surface=document.createElement('canvas'),options={antialias:true,powerPreference:'high-performance'};
+      const compactGPU=matchMedia('(pointer: coarse)').matches||navigator.deviceMemory<=4;
+      const surface=document.createElement('canvas'),options={antialias:!compactGPU,powerPreference:'high-performance'};
       const gl=surface.getContext('webgl2',options)||surface.getContext('webgl',options);
       const renderer=gl?new THREE.WebGLRenderer({...options,canvas:surface,context:gl}):softwareRenderer();
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.25));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.25,Math.sqrt((compactGPU?760000:1960000)/Math.max(1,innerWidth*innerHeight))));
       renderer.setSize(window.innerWidth, window.innerHeight);
       renderer.shadowMap.enabled = innerWidth > 850; renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -661,6 +662,7 @@
       // ============================================================
       // 3. PROCEDURAL PBR CANVAS TEXTURES
       // ============================================================
+      const finishes3D=citySurfaces(THREE,!!gl);
       function createFacadeTextureSet(options) {
         const w = 512, h = 1024;
         const cDiff = document.createElement('canvas');
@@ -692,6 +694,7 @@
           d.fillRect(gx, gy, randRange(2, 8), randRange(1, 3));
         }
 
+        finishes3D.masonry(d,b,options);
         const cols = options.cols;
         const rows = options.rows;
         const cellW = w / cols;
@@ -771,6 +774,7 @@
               if(tone<.66)e.fillRect(x+ww*tone,y+hh*.59,ww*.21,hh*.18);
               e.fillStyle='#fff5beaa';e.fillRect(x+ww*.12,y+hh*.11,ww*.74,1.8);
             }
+            finishes3D.glazing(d,e,x,y,ww,hh,r,c,tone);
           }
         }
 
@@ -838,73 +842,13 @@
         });
         // Bake the floor count into mesh UVs. Every tower in a style shares one
         // set of three GPU textures, even when heights and bay counts differ.
+        finishes3D.reflectGlass(mat,skyUniforms);
         mat.userData.bays=[repeatX,repeatY];
         nightEmissiveMaterials.push(mat);
         return mat;
       }
 
       // Ground / Road / Sidewalk / Park Textures
-      function createSidewalkTexture() {
-        const c = document.createElement('canvas');
-        c.width = 256; c.height = 256;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#a8aeb5';
-        ctx.fillRect(0, 0, 256, 256);
-        ctx.strokeStyle = 'rgba(70,78,88,0.28)';
-        ctx.lineWidth = 2;
-        for (let i = 0; i <= 256; i += 32) {
-          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 256); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(256, i); ctx.stroke();
-        }
-        for (let i = 0; i < 900; i++) {
-          ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)';
-          ctx.fillRect(rand() * 256, rand() * 256, 2, 2);
-        }
-        const tex = new THREE.CanvasTexture(c);
-        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(3, 3);
-        tex.encoding = THREE.sRGBEncoding;
-        return tex;
-      }
-
-      function createRoadTexture(horizontal) {
-        const c = document.createElement('canvas');
-        c.width = 256; c.height = 256;
-        const ctx = c.getContext('2d');
-        ctx.fillStyle = '#2b3038';
-        ctx.fillRect(0, 0, 256, 256);
-
-        // Asphalt aggregate noise
-        for (let i = 0; i < 1600; i++) {
-          const a = rand() * 0.08;
-          ctx.fillStyle = rand() > 0.5 ? `rgba(255,255,255,${a})` : `rgba(0,0,0,${a})`;
-          ctx.fillRect(rand() * 256, rand() * 256, 2, 2);
-        }
-
-        if (horizontal) {
-          // Outer edge white lines
-          ctx.fillStyle = 'rgba(241,245,249,0.75)';
-          ctx.fillRect(0, 12, 256, 4);
-          ctx.fillRect(0, 240, 256, 4);
-          // Center double yellow
-          ctx.fillStyle = '#eab308';
-          ctx.fillRect(0, 122, 256, 4);
-          ctx.fillRect(0, 130, 256, 4);
-        } else {
-          ctx.fillStyle = 'rgba(241,245,249,0.75)';
-          ctx.fillRect(12, 0, 4, 256);
-          ctx.fillRect(240, 0, 4, 256);
-          ctx.fillStyle = '#eab308';
-          ctx.fillRect(122, 0, 4, 256);
-          ctx.fillRect(130, 0, 4, 256);
-        }
-
-        const tex = new THREE.CanvasTexture(c);
-        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-        tex.encoding = THREE.sRGBEncoding;
-        return tex;
-      }
-
       function createGrassTexture() {
         const c = document.createElement('canvas');
         c.width = 256; c.height = 256;
@@ -945,9 +889,9 @@
         return tex;
       }
 
-      const sidewalkTex = createSidewalkTexture();
-      const roadHTex = createRoadTexture(true);
-      const roadVTex = createRoadTexture(false);
+      // Keep the original layout stream independent of the new surface detail.
+      for(let i=0;i<900*3+2*1600*4;i++)rand();
+      const sidewalkTex=finishes3D.paving(),streetDeck=finishes3D.streets();
       const grassTex = createGrassTexture();
 
       // ============================================================
@@ -1041,8 +985,7 @@
 
       const sunLight = new THREE.DirectionalLight(0xfff4df, 1.35);
       sunLight.castShadow = true;
-      sunLight.shadow.mapSize.width = 2048;
-      sunLight.shadow.mapSize.height = 2048;
+      sunLight.shadow.mapSize.setScalar(compactGPU?1024:2048);
       sunLight.shadow.camera.near = 20;
       sunLight.shadow.camera.far = 420;
       const sCam = 96;
@@ -1176,46 +1119,37 @@
       }
 
       // Build Asphalt Roads
-      const roadHMat = new THREE.MeshStandardMaterial({ map: roadHTex, roughness: 0.86, metalness: 0.06 });
-      const roadVMat = new THREE.MeshStandardMaterial({ map: roadVTex, roughness: 0.86, metalness: 0.06 });
-      const intersectMat = new THREE.MeshStandardMaterial({ color: 0x2b3038, roughness: 0.88, metalness: 0.05 });
-
-      const roadSurfaces=[intersectMat];
+      const intersectMat=streetDeck.cross;
+      const roadSurfaces=[intersectMat,streetDeck.ew,streetDeck.ns];
       const roadXs = [-80, -26, 28, 92];
       const roadZs = [-80, -26, 28, 82];
 
       // Horizontal roads (along X) — skip across river X=44..76 (bridge handles those!)
       roadZs.forEach((rz) => {
-        const leftTex = roadHTex.clone();
-        leftTex.repeat.set(9.5, 1); leftTex.needsUpdate = true;
-        const leftRoad = new THREE.Mesh(new THREE.PlaneGeometry(170, ROAD_W,12,1), new THREE.MeshStandardMaterial({ map: leftTex, roughness: 0.86 }));
+        const leftRoad=streetDeck.plane(170,ROAD_W,9.5);
         leftRoad.rotation.x = -Math.PI / 2;
         leftRoad.position.set(-41, 0.02, rz);
         leftRoad.receiveShadow = true;
-        scene.add(leftRoad);roadSurfaces.push(leftRoad.material);
+        scene.add(leftRoad);
 
-        const rightTex = roadHTex.clone();
-        rightTex.repeat.set(4.5, 1); rightTex.needsUpdate = true;
-        const rightRoad = new THREE.Mesh(new THREE.PlaneGeometry(80, ROAD_W), new THREE.MeshStandardMaterial({ map: rightTex, roughness: 0.86 }));
+        const rightRoad=streetDeck.plane(80,ROAD_W,4.5);
         rightRoad.rotation.x = -Math.PI / 2;
         rightRoad.position.set(115, 0.02, rz);
         rightRoad.receiveShadow = true;
-        scene.add(rightRoad);roadSurfaces.push(rightRoad.material);
+        scene.add(rightRoad);
       });
 
       // Vertical roads (along Z)
       roadXs.forEach((rx) => {
-        const vTex = roadVTex.clone();
-        vTex.repeat.set(1, 14); vTex.needsUpdate = true;
-        const road = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, 250), new THREE.MeshStandardMaterial({ map: vTex, roughness: 0.86 }));
+        const road=streetDeck.plane(ROAD_W,250,14,true);
         road.rotation.x = -Math.PI / 2;
         road.position.set(rx, 0.03, 0);
         road.receiveShadow = true;
-        scene.add(road);roadSurfaces.push(road.material);
+        scene.add(road);
       });
 
       // Intersections + zebra crosswalks
-      const stripeMat = new THREE.MeshBasicMaterial({ color: 0xeef2f6 });
+      const stripeMat=finishes3D.crossing(),paintPlane=new THREE.PlaneGeometry(ROAD_W,7);
       roadXs.forEach((rx) => {
         roadZs.forEach((rz) => {
           const inter = new THREE.Mesh(new THREE.PlaneGeometry(ROAD_W, ROAD_W), intersectMat);
@@ -1224,14 +1158,11 @@
           inter.receiveShadow = true;
           scene.add(inter);
 
-          // Crosswalk stripes on 4 sides
-          for (let s = -4.5; s <= 4.5; s += 2.2) {
-            const stN = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 2.8), stripeMat);
-            stN.rotation.x = -Math.PI / 2; stN.position.set(rx + s, 0.05, rz - ROAD_W * 0.5 - 1.6); scene.add(stN);
-            const stS = stN.clone(); stS.position.set(rx + s, 0.05, rz + ROAD_W * 0.5 + 1.6); scene.add(stS);
-            const stW = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 1.1), stripeMat);
-            stW.rotation.x = -Math.PI / 2; stW.position.set(rx - ROAD_W * 0.5 - 1.6, 0.05, rz + s); scene.add(stW);
-            const stE = stW.clone(); stE.position.set(rx + ROAD_W * 0.5 + 1.6, 0.05, rz + s); scene.add(stE);
+          for(let i=0;i<4;i++){
+            const a=i*Math.PI/2,mark=new THREE.Mesh(paintPlane,stripeMat);
+            mark.rotation.set(-Math.PI/2,a,0,'YXZ');
+            mark.position.set(rx+10.5*Math.sin(a),.048,rz+10.5*Math.cos(a));
+            mark.receiveShadow=true;scene.add(mark)
           }
         });
       });
@@ -1246,12 +1177,11 @@
         deck.receiveShadow = true; deck.castShadow = true;
         scene.add(deck);
 
-        const rTex = roadHTex.clone(); rTex.repeat.set(2, 1); rTex.needsUpdate = true;
-        const surf = new THREE.Mesh(new THREE.PlaneGeometry(34, ROAD_W), new THREE.MeshStandardMaterial({ map: rTex, roughness: 0.85 }));
+        const surf=streetDeck.plane(34,ROAD_W,2);
         surf.rotation.x = -Math.PI / 2;
         surf.position.set(60, 0.07, rz);
         surf.receiveShadow = true;
-        scene.add(surf);roadSurfaces.push(surf.material);
+        scene.add(surf);
 
         [-ROAD_W * 0.5 - 1.2, ROAD_W * 0.5 + 1.2].forEach((off) => {
           const rail = new THREE.Mesh(new THREE.BoxGeometry(34, 1.3, 0.6), embankMat);
@@ -1279,12 +1209,11 @@
         deck.castShadow = true; deck.receiveShadow = true;
         group.add(deck);
 
-        const rTex = roadHTex.clone(); rTex.repeat.set(2.4, 1); rTex.needsUpdate = true;
-        const surf = new THREE.Mesh(new THREE.PlaneGeometry(40, ROAD_W), new THREE.MeshStandardMaterial({ map: rTex, roughness: 0.84 }));
+        const surf=streetDeck.plane(40,ROAD_W,2.4);
         surf.rotation.x = -Math.PI / 2;
         surf.position.set(60, 0.12, rz);
         surf.receiveShadow = true;
-        group.add(surf);roadSurfaces.push(surf.material);
+        group.add(surf);
 
         // Two iconic H-pylons
         const towerXs = [45.5, 74.5];
@@ -1713,30 +1642,12 @@
       // ============================================================
       // 7. TREES, STREETLAMPS, TRAFFIC LIGHTS & CENTRAL PARK
       // ============================================================
-      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5c4332, roughness: 0.92 });
+      const gardenTrees=landscape(THREE,scene,renderer.software);
       const leafPalette = [0x2e6b35, 0x3a7d44, 0x4b8f4e, 0x26592d];
-
-      function createTree(x, y, z, scale = 1) {
-        const g = new THREE.Group();
-        if(x>35||Math.abs(z-1)<9){pick(leafPalette);coast.palm(x,z,6.23*scale);return}
-        g.position.set(x, y, z);
-        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * scale, 0.3 * scale, 2.2 * scale, 6), trunkMat);
-        trunk.position.y = 1.1 * scale; trunk.castShadow = true; g.add(trunk);
-
-        const col = pick(leafPalette);
-        const foliageMat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.85 });
-        for(let j=0;j<9;j++){
-          const theta=j*2.4,spread=(1.12+.21*Math.cos(x+j))*scale;
-          const canopy=new THREE.Mesh(new THREE.IcosahedronGeometry(scale*(.86+.15*Math.sin(z+j)),1),
-            new THREE.MeshStandardMaterial({color:[0x437235,0x5b8d3e,0x326135,0x456e2d][j%4],roughness:1}));
-          canopy.position.set(Math.cos(theta)*spread,scale*(2.84+.17*j),Math.sin(theta)*spread);
-          canopy.scale.y=.86;canopy.castShadow=true;g.add(canopy)
-        }
-        const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7 * scale, 1), foliageMat);
-        crown1.position.set(0, 3.0 * scale, 0); crown1.castShadow = true; g.add(crown1);
-        const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15 * scale, 1), foliageMat);
-        crown2.position.set(0.6 * scale, 3.8 * scale, 0.35 * scale); crown2.castShadow = true; g.add(crown2);
-        scene.add(g);
+      function createTree(x,y,z,scale=1){
+        const tint=pick(leafPalette);
+        if(x>35||Math.abs(z-1)<9)coast.palm(x,z,6.23*scale);
+        else gardenTrees.tree(x,y,z,scale,tint)
       }
 
       // Central Park Plaza Block (X: -19..21, Z: -19..21 -> center 1, 1)
@@ -1961,25 +1872,6 @@
         for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*repeat[0],uv.getY(j)*repeat[1]);
         o.geometry=copy
       });
-      // Park Benches around Central Fountain
-      const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x7c4a2d, roughness: 0.85 });
-      for (let i = 0; i < 8; i++) {
-        const ang = (i / 8) * Math.PI * 2 + Math.PI / 8;
-        const bx = 1 + Math.cos(ang) * 8.9;
-        const bz = 1 + Math.sin(ang) * 8.9;
-        const bench = new THREE.Group();
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.16, 0.7), benchWoodMat);
-        seat.position.y = 0.45; bench.add(seat);
-        const back = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.55, 0.12), benchWoodMat);
-        back.position.set(0, 0.76, -0.3); bench.add(back);
-        const legL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.45, 0.65), lampPoleMat);
-        legL.position.set(-0.85, 0.22, 0); bench.add(legL);
-        const legR = legL.clone(); legR.position.x = 0.85; bench.add(legR);
-        bench.position.set(bx, SIDEWALK_Y + 0.05, bz);
-        bench.lookAt(1, SIDEWALK_Y + 0.05, 1);
-        scene.add(bench);
-      }
-
       // Aurelia Eye — Giant Animated Waterfront Ferris Wheel
       function buildFerrisWheel(cx, cz) {
         const root = new THREE.Group();
@@ -2565,12 +2457,13 @@
       // Distant business district and riverside neighborhoods
       const horizonMats=['glassBlue','glassDark','glassTeal','limestone','concreteMod','glassBronze'].map(k=>makeBuildingMaterial(k,2,2));
       const roofMat=new THREE.MeshStandardMaterial({color:0x647281});
+      const outerBlocks=finishes3D.horizon(scene,roofMat);
       for(let x=-345;x<=345;x+=23)for(let z=-345;z<=345;z+=23){
         if((Math.abs(x)<138&&Math.abs(z)<138)||Math.abs(x-60)<26||rand()<.17)continue;
         const h=5+Math.pow(rand(),2)*48, mat=pick(horizonMats);
-        const block=new THREE.Mesh(new THREE.BoxGeometry(randRange(11,19),h,randRange(11,19)),[mat,mat,roofMat,roofMat,mat,mat]);
-        block.position.set(x,h*.5-1,z);scene.add(block)
+        outerBlocks.add(x,z,randRange(11,19),h,randRange(11,19),mat)
       }
+      outerBlocks.finish();
       // Sunlit ripples and a cool reflection along the river
       waterMat.metalness=.19; waterMat.roughness=.26;
       const skyCanvas=document.createElement('canvas');skyCanvas.width=512;skyCanvas.height=256;
@@ -2578,9 +2471,10 @@
       env.mapping=THREE.EquirectangularReflectionMapping;
       if(!renderer.software)scene.environment=env;
       function refreshSky(){
+        if(renderer.software)return;
         const grad=skyCtx.createLinearGradient(0,0,0,256);
         grad.addColorStop(0,skyUniforms.topColor.value.getStyle());grad.addColorStop(.49,skyUniforms.horizonColor.value.getStyle());
-        grad.addColorStop(.55,'#344150');grad.addColorStop(1,'#09131b');skyCtx.fillStyle=grad;skyCtx.fillRect(0,0,512,256);env.needsUpdate=true
+        grad.addColorStop(.55,'#344150');grad.addColorStop(1,'#09131b');skyCtx.fillStyle=grad;skyCtx.fillRect(0,0,512,256);finishes3D.skyline(skyCtx,currentTime);env.needsUpdate=true
       }
       document.querySelectorAll('[data-time]').forEach(b=>b.addEventListener('click',refreshSky));timeSlider.addEventListener('input',refreshSky);
       // Initialize lighting & hide loader
@@ -3521,6 +3415,7 @@
           renderer.render(room.scene,camera);
         }else{
           const view=cinema.tick(Math.min(.29,elapsed),now/1000);
+          gardenTrees.tick(simTime);
           coast.tick(view,simTime,Math.min(1,Math.max(0,Math.abs(currentTime-12)-5.28)));
           renderer.render(scene,view)
         }

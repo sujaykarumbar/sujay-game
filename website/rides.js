@@ -16,22 +16,66 @@ function installRides(T,scene,camera,plan){
    p.add(part);return part
  };
  const cube=new T.BoxGeometry();
+ const enamelCoat=color=>{
+   const material=new T.MeshPhysicalMaterial({color,side:T.DoubleSide,metalness:.51,roughness:.255,
+      clearcoat:.94,clearcoatRoughness:.125,envMapIntensity:1.24});
+   material.userData.enamel=true;return material
+ };
+ // Batch in local space, retaining separate steering, spinning, door and brake parts.
+ // Only static siblings with the exact same material can share a draw.
+ function consolidate(parent){
+   const buckets=new Map();
+   for(const part of parent.children){
+     if(!part.isMesh||part.children.length||part.name||part.material.map||part.material.transparent)continue;
+     if(!buckets.has(part.material))buckets.set(part.material,[]);
+     buckets.get(part.material).push(part)
+   }
+   for(const [m,pieces] of buckets){
+     if(pieces.length<2)continue;
+     const vertices=[],normals=[],idx=[];
+     for(const o of pieces){
+       o.updateMatrix();const g=o.geometry.clone().applyMatrix4(o.matrix),base=vertices.length/3;
+       vertices.push(...g.attributes.position.array);normals.push(...g.attributes.normal.array);
+       if(g.index)for(const j of g.index.array)idx.push(base+j);
+       else for(let i=0;i<g.attributes.position.count;i++)idx.push(base+i);
+       parent.remove(o);g.dispose()
+     }
+     const geo=new T.BufferGeometry();
+     geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+     geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));geo.setIndex(idx);geo.computeBoundingSphere();
+     mesh(parent,geo,m,0,0,0)
+   }
+ }
  function box(p,m,x,y,z,a,b,c){
    const part=mesh(p,cube,m,x,y,z);part.scale.set(a,b,c);return part
  }
  const cylinder=(p,m,x,y,z,r,h,n=24)=>mesh(p,new T.CylinderGeometry(r,r,h,n),m,x,y,z);
  function loft(p,m,profile){
    const points=[],indices=[];
-   profile.forEach(([z,w,base,top,crown],i)=>{
-     const rim=[[w*.89,base],[w,base+.09],[w,top],[w*.75,crown-.025],[0,crown],
-                [-w*.75,crown-.025],[-w,top],[-w,base+.09],[-w*.89,base]];
+   // A narrow chamfer at every profile change produces continuous
+   // shoulder highlights, including at the curved roof and sill edges.
+   const rings=[];
+   for(let i=0;i<profile.length;i++){
+     if(!i||i===profile.length-1){rings.push(profile[i]);continue}
+     for(const t of [-.24,0,.24]){
+       const weight=t===0?.09:Math.abs(t);
+       rings.push(profile[i].map((x,j)=>
+         t===0?x+(profile[i-1][j]+profile[i+1][j]-2*x)*weight:
+         x+(profile[i+Math.sign(t)][j]-x)*weight))
+     }
+   }
+   rings.forEach(([z,w,base,top,crown],i)=>{
+     const h=top-base,lip=crown-top;
+     const half=[[w*.84,base],[w*.95,base+h*.055],[w*.988,base+h*.15],[w*.997,base+h*.61],
+       [w,top-h*.10],[w*.979,top],[w*.91,top+.57*lip],[w*.7,crown-lip*.11]];
+     const rim=[...half,[0,crown],...half.reverse().map(([x,y])=>[-x,y])],n=rim.length;
      rim.forEach(([x,y],j)=>{
        points.push(x,y,z);
-       const a=9*i+j,b=9*i+(j+1)%9;
-       if(i)indices.push(a-9,b-9,b,a-9,b,a);
-       if(j>0&&j<8){
-         if(i===0)indices.push(0,j+1,j);
-         if(i===profile.length-1)indices.push(i*9,a,b)
+       const a=n*i+j,b=n*i+(j+1)%n;
+       if(i)indices.push(a-n,b-n,b,a-n,b,a);
+       if(j>0&&j<n-1){
+         if(!i)indices.push(0,j+1,j);
+         if(i===rings.length-1)indices.push(i*n,a,b)
        }
      })
    });
@@ -40,7 +84,7 @@ function installRides(T,scene,camera,plan){
    g.computeVertexNormals();return mesh(p,g,m,0,0,0)
  }
  function coupe(world,color=0xee4d16){
-   const frame=group(world),body=group(frame),rims=[],doors=[],paintwork=paint(color,.27,.26),tyre=paint(0x101219);
+   const frame=group(world),body=group(frame),rims=[],doors=[],paintwork=enamelCoat(color),tyre=paint(0x101219);
    const brake=lit(0xf52315),trim=paint(0x414858,.33);
    const shadowMap=document.createElement('canvas');shadowMap.width=shadowMap.height=64;
    const brush=shadowMap.getContext('2d'),gradient=brush.createRadialGradient(32,32,0,32,32,32);
@@ -57,7 +101,28 @@ function installRides(T,scene,camera,plan){
    box(body,carbon,0,.663,-.71,1.78,.192,.362);
    // A recessed cabin with separate glass, side sills and hinged doors.
    const windowMat=glass.clone();
-   windowMat.transparent=true;windowMat.opacity=.48;windowMat.depthWrite=false;
+   windowMat.transparent=true;windowMat.opacity=.42;windowMat.depthWrite=false;
+   windowMat.userData.automotiveGlass=true;windowMat.envMapIntensity=1.72;windowMat.roughness=.085;windowMat.metalness=.49;
+   const reflector=lit(0xffb264),caliper=paint(0xbe291a,.46,.33);
+   tyre.roughness=.91;
+   for(const s of [-1,1]){
+     // Side mirrors, fender highlights, inboard lamps and the chin spoiler.
+     for(let k=0;k<4;k++)box(body,trim,s*.686,.279+k*.024,-2.387,.208,.009,.011);
+     for(let k=0;k<3;k++){
+       const lens=cylinder(body,ice,s*(.525+.119*k),.476,-2.355,.038,.031,10);
+       lens.rotation.x=pi/2;
+     }
+     box(body,reflector,s*.87,.46,-2.302,.042,.063,.029);
+     box(body,trim,s*.639,.854,1.993,.19,.037,.307).rotation.x=.11;
+     for(const z of [-1.47,1.45]){
+       const lip=new T.TorusGeometry(.396,.027,5,24,pi*1.16);
+       lip.rotateZ(-pi*.08);lip.rotateY(pi/2);
+       mesh(body,lip,carbon,s*1.026,.362,z)
+     }
+   }
+   for(const x of [-.48,-.24,0,.24,.48]){
+     box(body,trim,x,.197,2.247,.029,.123,.249).rotation.x=-.21
+   }
    const windshield=box(body,windowMat,0,1.007,-.727,1.54,.041,.921);
    // The glass rises toward the roof at -0.35 m, joining both A-pillars.
    windshield.rotation.x=-.603;
@@ -84,13 +149,17 @@ function installRides(T,scene,camera,plan){
      box(body,carbon,s*.79,1.023,.718,.086,.483,.094).rotation.z=s*.24;
      const door=group(body,s*.93,.185,-.88);
      doors.push({door,s});
-     box(door,paintwork,0,.288,.842,.096,.563,1.685);
+     // Contoured rocker and a rising shoulder line follow the body crease.
+     loft(door,paintwork,[[0,.052,0,.487,.518],[.28,.065,0,.499,.532],
+       [.97,.077,0,.515,.553],[1.44,.075,.004,.531,.568],[1.685,.061,0,.539,.57]]);
+     box(door,trim,s*.069,.119,.895,.018,.022,1.495).rotation.x=-.041;
      box(door,carbon,-s*.057,.287,.85,.047,.43,1.54);
      box(door,trim,s*.058,.46,1.422,.03,.044,.254);
      box(door,carbon,-s*.03,.572,.839,.078,.052,1.67);
      box(door,windowMat,-s*.103,.795,1.051,.026,.434,1.14).rotation.z=s*.28;
      box(door,paintwork,-s*.111,.79,1.63,.068,.514,.075).rotation.z=s*.28;
-     box(door,trim,s*.078,.702,.289,.302,.097,.162);
+     const mirror=mesh(door,new T.SphereGeometry(1,14,8),paintwork,s*.078,.702,.289);
+     mirror.scale.set(.159,.062,.09);
      box(door,silver,s*.09,.71,.368,.217,.065,.015)
    }
    loft(body,paintwork,[[-.42,.64,1.15,1.19,1.24],[-.12,.72,1.2,1.263,1.309],
@@ -131,8 +200,28 @@ function installRides(T,scene,camera,plan){
      const pivot=group(frame,s*.959,.365,z),wheel=group(pivot);
      cylinder(wheel,tyre,0,0,0,.365,.3,32).rotation.z=pi/2;
      cylinder(wheel,trim,s*.15,0,0,.279,.022).rotation.z=pi/2;
-     for(let j=0;j<5;j++)box(wheel,silver,s*.17,0,0,.021,.045,.525).rotation.x=j*pi/5;
-     cylinder(wheel,carbon,s*.18,0,0,.079,.03).rotation.z=pi/2;
+     const hoop=new T.TorusGeometry(.257,.014,6,32);hoop.rotateY(pi/2);
+     mesh(wheel,hoop,silver,s*.167,0,0);
+     const sidewall=new T.TorusGeometry(.322,.043,6,32);sidewall.rotateY(pi/2);
+     mesh(wheel,sidewall,tyre,s*.12,0,0);
+     for(const offset of [-.085,0,.085]){
+       const groove=new T.TorusGeometry(.363,.006,4,32);groove.rotateY(pi/2);
+       mesh(wheel,groove,carbon,offset,0,0)
+     }
+     cylinder(wheel,carbon,s*.165,0,0,.245,.012,24).rotation.z=pi/2;
+     cylinder(wheel,trim,s*.173,0,0,.174,.011,24).rotation.z=pi/2;
+     // Brake calipers turn with the hub and do not spin with the disc.
+     box(pivot,caliper,s*.183,.062,.143,.014,.127,.059);
+     for(let j=0;j<5;j++){
+       const angle=j*2*pi/5;
+       for(const k of [-1,1]){
+         const a=angle+k*.165;
+         box(wheel,silver,s*.199,.15*Math.cos(a),.15*Math.sin(a),.012,.218,.022).rotation.x=a+k*.119
+       }
+       cylinder(wheel,silver,s*.214,.042*Math.cos(angle),.042*Math.sin(angle),.009,.012,6).rotation.z=pi/2
+     }
+     cylinder(wheel,carbon,s*.2,0,0,.067,.02).rotation.z=pi/2;
+     consolidate(wheel);
      rims.push({wheel,pivot,front:z<0})
     }
    }
@@ -149,6 +238,7 @@ function installRides(T,scene,camera,plan){
    box(electric,cyan,0,.489,-2.364,1.59,.044,.031);
    box(electric,carbon,0,1.326,.178,1.385,.018,1.015);
 
+   for(const p of [steering,utility,electric,body,...doors.map(d=>d.door)])consolidate(p);
    return {frame,paint:paintwork,animate(r){
      utility.visible=r.model===1;electric.visible=r.model===2;
      windshield.visible=!r.cockpit;
@@ -166,7 +256,7 @@ function installRides(T,scene,camera,plan){
  }
  function bike(world,color){
    const frame=group(world),body=group(frame),fork=group(body,0,.34,-.783);
-   const enamel=paint(color,.28,.23),rubber=paint(0x101118),steel=paint(0x596779,.55,.24);
+   const enamel=enamelCoat(color),rubber=paint(0x101118),steel=paint(0x596779,.55,.24);
    const gold=paint(0xd7953d,.41,.32),tail=lit(0xe81d1a);
    const wheels=[],yAxis=new T.Vector3(0,1,0);
    function tube(parent,m,p,q,r){
@@ -232,6 +322,7 @@ function installRides(T,scene,camera,plan){
      box(cowl,carbon,.27*s,.653,-.255,.036,.044,.33).rotation.x=.51
    }
    box(cowl,enamel,0,.655,.622,.34,.158,.266).rotation.x=-.21;
+   for(const p of [cowl,fork,body,...wheels])consolidate(p);
    return {frame,paint:enamel,animate(r){
      cowl.visible=r.model===1;
      stand.rotation.x=r.mount*1.48;

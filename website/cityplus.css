@@ -59,7 +59,7 @@
 #canvas-container{filter:saturate(1.08) contrast(1.04)}
 .storm #canvas-container{filter:saturate(.8) brightness(.92)}
 @media(max-width:900px){#device{margin:auto}#driveHints{display:none}#objective{top:77px;left:12px;width:274px}#guideJob{padding:8px 10px;font-size:12px}#objectiveBody{font-size:11px}#gpsLine{bottom:161px;left:13px}}
-@media(max-width:820px),(pointer:coarse){
+@media(max-width:820px),(pointer:coarse),(max-height:510px){
  #connection{top:62px;right:12px;font-size:10px}
  #streetMenu button{padding:9px 8px;font-size:11px}
  .in-vehicle #location{display:none}
@@ -79,3 +79,23 @@
 .resting :is(#streetPicks,#questButton,#actions,#mapButton,#sprint,#jump){display:none!important}
 #apps .pRow:focus-visible{outline:2px solid #8cedd5}
 @media(max-width:650px){.contract #connection{display:none}#objectiveTitle{font-size:12px}}
+
+@media(max-height:510px){
+ #glass #location{top:12px;left:12px;padding:8px 10px;max-height:42px}
+ #glass #location small{font-size:8px}
+ #glass #district{margin-top:1px;font-size:13px}
+ #glass #actions{top:12px;right:12px}
+ #glass #actions button{padding:9px;min-height:38px;font-size:12px}
+ #glass #streetPicks{top:63px;left:184px;padding:2px 0}
+ #glass #streetPicks button{padding:6px 9px;gap:6px;font-size:12px}
+ #glass #streetPicks svg{width:21px}
+ body #questButton{left:12px;top:63px;padding:8px 10px;font-size:12px;min-height:35px}
+ #glass #hints{display:none}
+}
+@media(max-height:510px) and (max-width:740px){
+ #glass #actions #places{font-size:0}
+}
+@media(max-width:520px){
+ #glass #location,#glass #actions{top:50px}
+ #glass #streetPicks,body #questButton{top:100px}
+}

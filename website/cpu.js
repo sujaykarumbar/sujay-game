@@ -3,19 +3,25 @@ function softwareRenderer(){
  const tmpPos=new THREE.Vector3(),domElement=document.createElement('canvas'),ctx=domElement.getContext('2d'),maps=new WeakMap(),vp=new THREE.Matrix4(),mv=new THREE.Matrix4(),fr=new THREE.Frustum();
  let W,H,frame,depth,pts=new Float32Array(100000),last=0;
  // Keep overlays at full resolution while reducing the raster workload during movement.
- let moving=false, lastMotion=-1;
+ let moving=false,lastMotion=-1,previous=0,mean=.035,low=false,change=0;
+ const pixels=()=>moving?(low?142000:248000):790000;
  function adjustDetail(active,time){
    if(active)lastMotion=time;
    const next=time-lastMotion<.45;
-   if(next===moving)return;
+   if(previous&&time>previous&&time-previous<.6)mean+=.14*(time-previous-mean);
+   previous=time;
+   let resize=next!==moving;
    moving=next;
-   if(innerWidth*innerHeight>265000)setSize(innerWidth,innerHeight)
+   if(moving&&time>change&&((!low&&mean>.061)||(low&&mean<.031))){
+     low=!low;change=time+3;resize=true
+   }
+   if(resize&&innerWidth*innerHeight>142000)setSize(innerWidth,innerHeight)
  }
- function setSize(w,h){let r=Math.min(1,Math.sqrt((moving?265000:790000)/(w*h)));W=domElement.width=Math.floor(w*r);H=domElement.height=Math.floor(h*r);domElement.style.cssText='width:100%;height:100%;touch-action:none';frame=ctx.createImageData(W,H);depth=new Float32Array(W*H)}
+ function setSize(w,h){let r=Math.min(1,Math.sqrt(pixels()/Math.max(1,w*h)));W=domElement.width=Math.max(1,Math.floor(w*r));H=domElement.height=Math.max(1,Math.floor(h*r));domElement.style.cssText='width:100%;height:100%;touch-action:none';frame=ctx.createImageData(W,H);depth=new Float32Array(W*H)}
  function texture(t){
   let im=t?.image;if(!im||!im.width)return null;
   if(t.userData?.animatedShadow)return im.getContext('2d').getImageData(0,0,im.width,im.height).data;
-  if(!maps.has(im)){const dim=t.flipY===false?1024:512;let c=document.createElement('canvas');c.width=c.height=dim;let g=c.getContext('2d');g.drawImage(im,0,0,dim,dim);maps.set(im,g.getImageData(0,0,dim,dim).data)}
+  if(!maps.has(im)){const dim=t.flipY===false?1024:t.userData?.asphalt?256:512;let c=document.createElement('canvas');c.width=c.height=dim;let g=c.getContext('2d');g.drawImage(im,0,0,dim,dim);maps.set(im,g.getImageData(0,0,dim,dim).data)}
   return maps.get(im)
  }
  // Meshes in Sujay.glb have an identity bind matrix. Joint matrices include
@@ -39,7 +45,7 @@ function softwareRenderer(){
   return out
  }
 
- const cachedMatrix=new THREE.Matrix4();
+ const cachedMatrix=new THREE.Matrix4(),instanceMatrix=new THREE.Matrix4(),instance=new THREE.Mesh();
  let storedFrame,storedDepth,cachedAt=-1e4,lastScene;
  function render(scene,camera){
   const near=.105;
@@ -51,7 +57,7 @@ function softwareRenderer(){
   depth.fill(0);
   const atmosphere=scene.userData.sky,top=atmosphere?.topColor.value||fog,base=atmosphere?.horizonColor.value||fog;
   const horizon=camera.matrixWorld.elements,dy=horizon[5]/camera.projectionMatrix.elements[5];
-  const sun=atmosphere?.lightDir.value,center=sun&&sun.clone().multiplyScalar(550).add(camera.position).project(camera);
+  const sun=atmosphere?.lightDir?.value,center=sun&&sun.clone().multiplyScalar(550).add(camera.position).project(camera);
   const sunny=sun&&sun.y>-.05&&center.z<1&&center.z>0;
   const cx=sunny?(1+center.x)*W*.5:0,cy=sunny?(1-center.y)*H*.5:0;
   for(let y=0,k=0;y<H;y++){
@@ -69,9 +75,9 @@ function softwareRenderer(){
    const isShadow=!!o.userData.shadow;const g=o.geometry,m=Array.isArray(o.material)?o.material[0]:o.material;
    if(!m?.color||(!isShadow&&m.opacity<.38)||!g.attributes.position)return;
    const mat=o.isSkinnedMesh?vp.elements:mv.multiplyMatrices(vp,o.matrixWorld).elements,p=o.isSkinnedMesh?skinnedPositions(o,g):g.attributes.position.array,uv=g.attributes.uv?.array,idx=g.index?.array,n=idx?idx.length:p.length/3;
-   if(!inside&&!o.userData.actor&&g.boundingSphere.radius*H<mat[15]*(moving?4.2:2.5))return;
+   if(!inside&&!o.userData.actor&&g.boundingSphere.radius*H<mat[15]*(moving?(low?7.2:5.3):2.5))return;
    if(pts.length<p.length*2+60)pts=new Float32Array(p.length*2+60);
-   const t=m.map,tex=uv&&texture(t),em=texture(m.emissiveMap),a=pts,dim=t?.userData?.animatedShadow?256:t?.flipY===false?1024:512,mask=dim-1;
+   const t=m.map,tex=uv&&texture(t),em=texture(m.emissiveMap),a=pts,dim=t?.userData?.animatedShadow||t?.userData?.asphalt?256:t?.flipY===false?1024:512,mask=dim-1;
    const color=g.attributes.color?.array;
    let tint;
    if(o.isSkinnedMesh && color)tint=o.userData.tint??=color.map(x=>Math.pow(x,.454545));
@@ -128,6 +134,16 @@ function softwareRenderer(){
      else if(m.color.r<1){r*=1.48;gg*=1.48;b*=1.48}
     }
     let intensity=em?0:Math.min(120,(m.emissiveIntensity||0)*90);let ar=R*fade+(m.emissive?.r||0)*intensity,ag=G*fade+(m.emissive?.g||0)*intensity,ab=B*fade+(m.emissive?.b||0)*intensity;
+    // A moving sky highlight for the lacquer and tinted glass on software devices.
+    if(m.userData?.enamel||m.userData?.automotiveGlass){
+      const X=nx*e[0]+ny*e[4]+nz*e[8],Y=nx*e[1]+ny*e[5]+nz*e[9],Z=nx*e[2]+ny*e[6]+nz*e[10];
+      const view=camera.matrixWorld.elements,len=Math.sqrt(X*X+Y*Y+Z*Z)||1;
+      const facing=Math.min(1,Math.abs((view[8]*X+view[9]*Y+view[10]*Z)/len));
+      const ref=2*facing*Y/len-view[9];
+      const spec=(.17+.83*(1-facing)**3)*night*(m.userData.automotiveGlass?1.5:1);
+      const bright=spec*(.19+.39*Math.max(0,ref)+.46/(1+60*(ref-.27)**2));
+      ar+=bright*R;ag+=bright*G;ab+=bright*B
+    }
     const dS=by/det,dH=-dy/det;
     for(let Y=y0;Y<=y1;Y++){
      let s=((x0-x)*by-(Y-y)*bx)/det,h=((Y-y)*dx-(x0-x)*dy)/det;
@@ -138,11 +154,13 @@ function softwareRenderer(){
      lo=Math.ceil(lo);s+=dS*lo;h+=dH*lo;
      for(let X=lo,k=Y*W+x0+lo;X<=hi;X++,k++,s+=dS,h+=dH){
       let f=1-s-h;if(s<-.00001||h<-.00001||f<-.00001)continue;
-      let z=f*a[u+2]+s*a[v+2]+h*a[w+2];if(z<=depth[k])continue;if(!isShadow)depth[k]=z;
+      let z=f*a[u+2]+s*a[v+2]+h*a[w+2];if(z<=depth[k])continue;
       let off=k*4;
       if(tex){let l=(((f*a[u+3]+s*a[v+3]+h*a[w+3])/z&mask)+dim*((f*a[u+4]+s*a[v+4]+h*a[w+4])/z&mask))*4;if(isShadow){const amount=1-tex[l+3]/255*m.opacity;buf[off]*=amount;buf[off+1]*=amount;buf[off+2]*=amount;continue}
+      if(tex[l+3] < m.alphaTest*255)continue;
+      depth[k]=z;
       let glow=em?em[l]*m.emissiveIntensity*(1-fade)*.81:0;buf[off]=tex[l]*r+ar+glow;buf[off+1]=tex[l+1]*gg+ag+glow*.8;buf[off+2]=tex[l+2]*b+ab+glow*.5}
-      else{buf[off]=255*r+ar;buf[off+1]=255*gg+ag;buf[off+2]=255*b+ab}
+      else{depth[k]=z;buf[off]=255*r+ar;buf[off+1]=255*gg+ag;buf[off+2]=255*b+ab}
      }
     }
    }
@@ -152,7 +170,16 @@ function softwareRenderer(){
   scene.traverseVisible(o=>{
    if(!o.isMesh)return;
    if(o.userData.actor)actor.push(o);
-   else if(!cached)renderObject(o)
+   else if(!cached&&o.isInstancedMesh){
+     instance.geometry=o.geometry;instance.material=o.material;
+     for(let i=0;i<o.count;i++){
+       o.getMatrixAt(i,instanceMatrix);
+       instance.matrixWorld.multiplyMatrices(o.matrixWorld,instanceMatrix);
+       const m=instance.matrixWorld.elements;
+       const d2=(camera.position.x-m[12])**2+(camera.position.z-m[14])**2;
+       if(d2<(o.count>400?35*35:135*135))renderObject(instance)
+     }
+   }else if(!cached)renderObject(o)
   });
   if(!cached&&!moving&&!rain){
     if(storedDepth?.length!==depth.length){storedDepth=new Float32Array(depth.length);storedFrame=new Uint8ClampedArray(buf.length)}

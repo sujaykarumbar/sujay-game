@@ -392,6 +392,31 @@ function waterfront(T,scene,plan,software,sky){
      box(steel,0xaf8343,0,1.83,.777,.057,.924,.045)
    }
    a.finish('Fountain · patinated bronze',software?39:116,false)
+   // Cedar slats, bolted cast frames and open armrests. The seat centre
+   // and height match the avatar's bench interaction in the park.
+   const seats=batch(1,1,.4);
+   for(let j=0;j<8;j++){
+     seats.wall(.25+j*.5);
+     const z=-8.9;
+     for(let i=0;i<6;i++){
+       const wood=[0x915633,0xb6754a,0x9f6039,0x865037][i%4];
+       seats.box(solid,wood,0,.467,z-.285+i*.114,2.1,.092,.098);
+       if(i<4)seats.box(solid,wood,0,.615+i*.129,z-.31-i*.022,2.1,.108,.072)
+     }
+     for(const side of [-1,1]){
+       const u=side*.863;
+       seats.box(steel,coal,u,.39,z,.076,.069,.666);
+       seats.box(steel,coal,u,.677,z-.41,.065,.744,.054);
+       for(const j of [-1,1]){
+         seats.box(steel,coal,u,.195,z+.233*j,.073,.39,.071);
+         seats.box(steel,coal,u,.016,z+.233*j,.135,.041,.137)
+       }
+       seats.box(steel,coal,u,.618,z+.206,.046,.26,.052);
+       seats.box(steel,coal,u,.748,z-.065,.076,.038,.61);
+       for(let k=0;k<4;k++)seats.box(steel,brass,u,.615+k*.129,z-.26-k*.022,.023,.023,.029)
+     }
+   }
+   seats.finish('Central Park · cedar benches',software?45:106,false)
  }
  function distanceCity(makeMaterial){
    const styles=['glassBlue','glassTeal','glassDark','glassBronze','limestone'];

@@ -12,7 +12,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     if(busy||paused||portrait||overviewMode||missions?.riding()||missions?.opened()||jumpTime<1.18)return;
     closeMenus();jumpTime=0
   }
-  let room=-1,overviewMode=false,busy=false,paused=false,sprint=false,near=null,vx=0,vz=0,heading=0,yaw=0,pitch=.18,zoom=4.3;
+  let room=-1,overviewMode=false,busy=false,paused=false,parkedForRace=false,sprint=false,near=null,vx=0,vz=0,heading=0,yaw=0,pitch=.18,zoom=4.3;
   let look=0,tilt=.212,camY=.43,lagX=0,lagZ=0,camDist=4.03,route=[],destination=null,stuck=0;
   let joyX=0,joyY=0,stickID=null,noticeTimer,clockText='',lastHUD=-1,touchTime=0;
   const dist=d=>hypot(pos.x-d.x,pos.z-d.z);
@@ -429,7 +429,8 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
         if(n<3.35&&!overviewMode){near=d;label='Enter '+d.place}
         probe.set(d.x,overviewMode?12:5.24,d.z).project(camera);
         const x=(probe.x+1)*innerWidth/2,y=clamp((1-probe.y)*innerHeight/2,109,innerHeight-116);
-        const show=places.hidden&&settings.hidden&&n>=3.35&&probe.z>0&&probe.z<1&&x>60&&x<innerWidth-60&&(!destination||d===destination)&&!used.some(p=>abs(x-p[0])<130&&abs(y-p[1])<53);
+        const blockedByControls=innerHeight<=510?y<143&&x<445:x<310&&y<(innerWidth<=820?220:249);
+        const show=!blockedByControls&&places.hidden&&settings.hidden&&n>=3.35&&probe.z>0&&probe.z<1&&x>60&&x<innerWidth-60&&(!destination||d===destination)&&!used.some(p=>abs(x-p[0])<130&&abs(y-p[1])<53);
         d.marker.hidden=!show;
         if(show){used.push([x,y]);d.marker.style.left=x+'px';d.marker.style.top=y+'px';writeLabel(d.marker.firstElementChild,Math.round(n)+' m')}
       }
@@ -513,7 +514,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
   function bindControls(){
     function winDialogOpen(){try{return parent.document.querySelector("dialog[open]")}catch{return false}}
     function key(e){
-      if(paused||busy||winDialogOpen()||e.altKey||e.ctrlKey||e.metaKey)return;
+      if(parkedForRace||paused||busy||winDialogOpen()||e.altKey||e.ctrlKey||e.metaKey)return;
       const k=e.key.toLowerCase();
       if(rest&&['m','j','f','p','v','escape'].includes(k)){rest.out=true;return}
       if(!missions.opened()&&plus.key(k,e))return;
@@ -549,7 +550,9 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
       win.addEventListener('keydown',key);win.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
       win.addEventListener('blur',release)
     }
-    window.addEventListener('message',e=>{if(e.source===parent&&e.data?.type==='dialog'){paused=!!e.data.open;release()}});
+    window.addEventListener('message',e=>{if(e.source!==parent)return;
+      if(e.data?.type==='arcade'){parkedForRace=!!e.data.open;release()}
+      if(e.data?.type==='dialog'){paused=!!e.data.open;release()}});
     document.addEventListener('visibilitychange',release);
     const points=new Map();
     domEl.oncontextmenu=e=>e.preventDefault();
@@ -629,7 +632,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     };
     return {actor,cast,shadow,fill,shade:projectShadow,restore}
   }
-  return {startFilm,init,resize,vehicleStep,overview,isOverview:()=>overviewMode,point:()=>pos,afterRender:()=>plus?.postRender(),suspended:()=>paused||missions?.opened()||plus?.opened(),showPerson(p){
+  return {startFilm,init,resize,vehicleStep,overview,isOverview:()=>overviewMode,point:()=>pos,afterRender:()=>plus?.postRender(),suspended:()=>parkedForRace||paused||missions?.opened()||plus?.opened(),showPerson(p){
     if(hypot(pos.x-p.x,pos.z-p.z)<1.25)return false;
     if(overviewMode)return true;
     // Keep the line from the chase camera to Sujay clear of passers-by.
