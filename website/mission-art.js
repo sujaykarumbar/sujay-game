@@ -64,7 +64,7 @@ function missionArt(T,scene,plan,hero,getRooms){
  box(drop,0,1.19,.48,1.72,.115,.92,'#77ffdf');
  box(drop,0,.77,.052,.93,.17,.036,'#071d28');
  for(let i=0;i<3;i++)box(drop,-.37+i*.18,.48,.052,.095,.08,.03,'#72ffde');
- const sparks=group(hero);
+ const sparks=group(hero);sparks.name='mission-stars';
  const stars=Array.from({length:13},(_,i)=>mesh(sparks,new T.OctahedronGeometry(.036),i%2?'#ffce66':'#fff7d2'));
  stars.forEach(m=>{m.userData.actor=true});
  const collectible=new T.Group(),usb=group(collectible);

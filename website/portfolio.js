@@ -99,13 +99,24 @@ document.addEventListener('click',async e=>{
    catch{$('modal-reward').textContent=email}
  }
 });
+function screen(on){document.body.classList.toggle('screening',on)}
+function watch(){
+ if(dialog.open)return;
+ frame.focus();frame.contentWindow.postMessage({type:'cinema'},location.origin)
+}
+$('watch').onclick=watch;
+frame.addEventListener('load',()=>{
+ $('watch').disabled=false;
+ if(new URLSearchParams(location.search).get('cinema')==='1')watch()
+});
 $('phoneButton').onclick=()=>{frame.focus();frame.contentWindow.postMessage({type:'phone'},location.origin)};
 $('directory').onclick=()=>openPanel('directory');
 $('close').onclick=$('return').onclick=()=>dialog.close();
 dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
 window.addEventListener('message',e=>{
  if(e.source!==frame.contentWindow||e.origin!==location.origin)return;
- if(e.data?.type==='room')room=e.data.index;
+ if(e.data?.type==='screening')screen(!!e.data.active);
+ else if(e.data?.type==='room')room=e.data.index;
  else {if(e.data==='tour')tourStep=0;openPanel(e.data)}
 });
 new MutationObserver(()=>frame.contentWindow.postMessage({type:'dialog',open:dialog.open},location.origin)).observe(dialog,{attributes:true,attributeFilter:['open']});

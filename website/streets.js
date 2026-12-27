@@ -72,6 +72,42 @@ function advanceStreet(v,dt,steer,gas,handbrake,blocked,offroad=false){
  return impact
 }
 
+// One animation path for getting in, sitting at the controls and stepping out.
+// Both the cinematic and the playable vehicles use their actual suspension and hinges.
+function mountPose(T,actor,plan,v,access,walkFacing,t,dt,u){
+ const {sin,cos,atan2,PI,abs,min,max}=Math;
+ const mix=(a,b,k)=>a+(b-a)*k;
+ const ease=(n,a,b)=>{const f=min(1,max(0,(n-a)/(b-a)));return f*f*(3-2*f)};
+ const bike=v.bike,side=v.side,lean=v.roll;
+ const seat=ease(u,bike?.165:.245,bike?.834:.824),arc=sin(PI*ease(u,bike?.135:.202,bike?.848:.806));
+ const across=bike?0:ease(u,.68,.915);
+ const offset=mix(side*(bike?.875:1.72),bike?0:mix(side*.41,-.41,across),seat);
+ const step=bike?.096*arc:(.48-access.back+.534)*sin(PI*ease(u,.056,.664));
+ const back=mix(access.back,bike?.176:.211,seat)+step;
+ const lift=bike?-.029:-.53,bodyX=offset*cos(lean)-lift*sin(lean);
+ const bodyY=offset*sin(lean)+lift*cos(lean);
+ const [x,z]=streetPoint(v,bodyX,back*cos(v.pitch)+bodyY*sin(v.pitch));
+ const floor=plan.ground(-1,access.x,access.z);
+ const seatY=v.y+bodyY*cos(v.pitch)-back*sin(v.pitch)+v.spring+.782*sin(v.wheelie)+(v.model===1&&!bike?.065:0);
+ const y=bike?mix(floor,seatY,seat)+.084*arc:mix(floor,seatY,ease(u,.244,.67))-.09*arc;
+ const angle=mix(bike?.28:1.2,0,seat)*side+v.angle;
+ const facing=walkFacing+atan2(sin(angle-walkFacing),cos(angle-walkFacing))*ease(u,0,.206);
+ actor.root.position.set(x,y,z);
+ actor.root.rotation.set(v.pitch*seat,facing,lean,'YXZ');
+ v.door=bike?0:ease(u,.105,.36)*(1-ease(u,.708,.976));
+ v.mount=ease(u,.125,.703);
+ const pull=ease(u,.00,.127)*(1-ease(u,.378,.555));
+ const close=ease(u,.65,.737)*(1-ease(u,.9,1));
+ const doorReach=bike?0:pull+close;
+ let handle;
+ if(doorReach>.001){
+   const a=1.05*v.door,along=pull?1.422:.87,lateral=pull?.058:-.11;
+   const [hx,hz]=streetPoint(v,side*(.93+along*sin(a)+lateral*cos(a)),-.88+along*cos(a)-lateral*sin(a));
+   handle=actor.root.worldToLocal(new T.Vector3(hx,v.y+.645+(v.model===1?.065:0),hz))
+ }
+ actor.animate(0,dt,t,0,{seat,bike,arc,side,power:ease(abs(v.speed),2,25),steer:v.steering,
+   rest:1-ease(abs(v.speed),.1,2.8),doorReach,handle})
+}
 function installStreets({T,plan,scene,camera,actor,vehicles,people,approach,begin,returnFoot,notify,allowed,software}){
  const {PI,min,max,abs,hypot,sin,cos,atan2}=Math;
  const $=id=>document.getElementById(id),pos=actor.root.position;
@@ -265,7 +301,7 @@ function installStreets({T,plan,scene,camera,actor,vehicles,people,approach,begi
    for(let d=1;d<radius;d+=.19){
      if(plan.hit(-1,v.x+d*sx,v.z+d*sz,.18,true)){distance=max(.48,d-.3);break}
    }
-   const y=v.y+(v.bike?1.18:.93);
+   const y=v.y+(v.bike?1.18:.93)+v.spring*.28;
    const rise=(radius-distance)*.65;
    camera.position.set(v.x+distance*sx,y+radius*Math.tan(mix(viewTilt,.195,cinematic))+rise,v.z+distance*sz);
    const lead=transition?0:min(2.2,speed*.119)*Math.sign(v.speed);
@@ -274,6 +310,19 @@ function installStreets({T,plan,scene,camera,actor,vehicles,people,approach,begi
    if(mode==='enter'&&blend<1){
      camera.position.lerp(cameraStart,1-blend);camera.quaternion.slerp(cameraRotation,1-blend)
    }
+   if(mode==='exit'&&blend<1){
+     const targetY=plan.ground(-1,access.x,access.z);
+     let arm=4.32;
+     for(let d=.12;d<arm;d+=.12){
+       if(plan.hit(-1,access.x+d*sx,access.z+d*sz,.13,true)){arm=max(.18,d-.16);break}
+     }
+     const close=max(0,1-arm/3.6);
+     cameraRotation.copy(camera.quaternion);cameraStart.copy(camera.position);
+     camera.position.set(access.x+sx*arm,targetY+1.51+arm*Math.tan(.18)+2.02*close,access.z+sz*arm);
+     camera.lookAt(access.x-.1*sx,targetY+1.4-.55*close,access.z-.1*sz);
+     camera.position.lerp(cameraStart,blend);camera.quaternion.slerp(cameraRotation,blend)
+   }
+   if(!reduced&&!closed&&!transition)camera.rotateZ(v.roll*(v.bike?.076:.17)*fast);
    if(closed&&!transition){
      const a=v.angle,turn=clamp(orbit,-1.4,1.4)+(rearView?PI:0);
      const [x,z]=streetPoint(v,v.bike?0:-.408,rearView?2.43:v.bike?-.24:.119);
@@ -286,29 +335,7 @@ function installStreets({T,plan,scene,camera,actor,vehicles,people,approach,begi
    camera.fov=mix(camera.fov,lens,damp(4));camera.updateProjectionMatrix()
  }
  function pose(v,t,dt,u){
-   const bike=v.bike,seat=ease(u,.18,.86),arc=sin(PI*ease(u,.18,.82)),side=v.side;
-   const moving=mode==='drive'||mode==='stopping';
-   const power=ease(abs(v.speed),2,25),lean=v.roll;
-   // Prefer the driver door. If it is blocked, move across the cabin after ducking in.
-   const across=bike?0:ease(u,.69,.94);
-   const offset=mix(side*(bike?.875:1.72),bike?0:mix(side*.41,-.41,across),seat);
-   const back=mix(access.back,bike?.176:.211,seat)+.088*arc;
-   // Rotate the seat anchor with the suspension and lean around the tyre contact patch.
-   const lift=bike?-.029:-.53,bodyX=offset*cos(lean)-lift*sin(lean);
-   const bodyY=offset*sin(lean)+lift*cos(lean);
-   const [x,z]=streetPoint(v,bodyX,back*cos(v.pitch)+bodyY*sin(v.pitch));
-   const floor=plan.ground(-1,access.x,access.z);
-   const seatY=v.y+bodyY*cos(v.pitch)-back*sin(v.pitch)+v.spring+.782*sin(v.wheelie)+(v.model===1&&!bike?.065:0);
-   const y=bike?mix(floor,seatY,seat)+.061*arc:
-     mix(floor,seatY,ease(u,.16,.63))-.067*arc;
-   pos.set(x,y,z);
-   const angle=mix(bike?.28:.99,0,seat)*side+v.angle;
-   const facing=walkFacing+angleDiff(walkFacing,angle)*ease(u,0,.235);
-   actor.root.rotation.set(v.pitch*seat,facing,lean,'YXZ');
-   actor.animate(0,dt,t,0,{seat,bike,arc,side,power,steer:v.steering,rest:moving?1-ease(abs(v.speed),.1,2.8):1,
-     doorReach:bike?0:sin(PI*ease(u,.03,.63))});
-   v.door=ease(u,.04,.34)*(1-ease(u,.72,1));
-   v.mount=ease(u,.1,.64);
+   mountPose(T,actor,plan,v,access,walkFacing,t,dt,u);
    display(v)
  }
  function update(dt,t,steer,gas,handbrake,stunt=false){
@@ -356,8 +383,13 @@ function installStreets({T,plan,scene,camera,actor,vehicles,people,approach,begi
    else if(v.air>0){v.air=max(0,v.air+dt*(v.hop-4.905*dt));v.hop-=dt*9.81}
    if(v.air>0)v.maxAir=max(v.maxAir||0,v.air);
    if(!v.air&&oldAir>0)v.vertical=max(-.85,v.hop*.14);
-   v.vertical+=(-v.spring*92-v.vertical*11)*dt;
-   v.spring=clamp(v.spring+v.vertical*dt,-.093,.057);
+   // A critically damped chassis response on kerbs and a short compression at touchdown.
+   if(!v.air&&!oldAir)v.vertical+=clamp(floor-v.y,-.3,.3)*dt*7.8;
+   const slices=max(1,Math.ceil(dt*120)),h=dt/slices;
+   for(let i=0;i<slices;i++){
+     v.vertical+=(-v.spring*92-v.vertical*13.8)*h;
+     v.spring=clamp(v.spring+v.vertical*h,-.093,.057)
+   }
    v.y=mix(v.y-oldAir,floor,1-Math.exp(-dt*20))+v.air;
    pose(v,t,dt,progress);
    cameraStep(v,dt,ease(progress,0,.55),transition);

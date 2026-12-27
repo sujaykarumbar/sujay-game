@@ -85,6 +85,28 @@ function test(){
     for(const m of meshes)assert(m.skeleton.bones.every(b=>b.matrixWorld.elements.every(Number.isFinite)),mode)
     if(k===15)assert(limits(hair)[1]<2)
   }
+  // Sample the real ankle under load. A free foot is expected to travel during swing.
+  const ankle=model.scene.getObjectByName('footL');
+  const sampleAnkle=()=>ankle.getWorldPosition(new T.Vector3());
+  for(const speed of [1.56,3.38,5.25]){
+    const meanSlip=[];
+    for(const footing of [false,true]){
+      let previous=sampleAnkle(),slip=0,contacts=0;
+      for(let frame=0;frame<600;frame++){
+        actor.root.position.z-=speed/120;
+        actor.animate(speed,1/120,frame/120,0,{footing});
+        const next=sampleAnkle();
+        if(frame>80&&Math.max(next.y,previous.y)<.095){
+          slip+=Math.abs(next.z-previous.z);contacts++
+        }
+        previous=next
+      }
+      assert(contacts>30);
+      meanSlip.push(120*slip/contacts)
+    }
+    console.log('Ankle slip',speed,meanSlip.map(m=>m.toFixed(3)));
+    assert(meanSlip[1]<meanSlip[0],'foot planting should reduce sliding at '+speed)
+  }
   console.log('Seated, swimming, canopy and wave poses passed')
   console.log('720 locomotion, 300 jump and 244 riding poses, all 4 clips, CPU skinning matches Three.js on sampled vertices')
 }

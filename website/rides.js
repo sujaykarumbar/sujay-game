@@ -59,7 +59,18 @@ function installRides(T,scene,camera,plan){
    const windowMat=glass.clone();
    windowMat.transparent=true;windowMat.opacity=.48;windowMat.depthWrite=false;
    const windshield=box(body,windowMat,0,1.007,-.727,1.54,.041,.921);
-   windshield.rotation.x=.603;
+   // The glass rises toward the roof at -0.35 m, joining both A-pillars.
+   windshield.rotation.x=-.603;
+   windshield.name='Front windscreen';
+   box(body,carbon,0,.318,-2.354,1.14,.156,.038);
+   for(const side of [-1,1]){
+     box(body,carbon,side*.674,.342,-2.352,.211,.115,.057);
+     box(body,carbon,side*.679,.482,-2.317,.431,.083,.044);
+     box(body,paintwork,side*.627,.718,-1.354,.042,.029,.831).rotation.x=-.061
+   }
+   box(body,carbon,0,.184,-2.326,1.711,.049,.143);
+   box(body,silver,0,.432,-2.368,.114,.031,.017);
+   for(const y of [.28,.318,.356])box(body,trim,0,y,-2.379,1.132,.012,.014);
    box(body,windowMat,0,1.096,1.22,1.54,.043,1.15).rotation.x=.383;
    const steering=mesh(body,new T.TorusGeometry(.176,.019,6,24),carbon,-.405,.777,-.337);
    steering.rotation.x=-.47;
@@ -68,7 +79,9 @@ function installRides(T,scene,camera,plan){
      box(body,carbon,s*.407,.272,.17,.58,.145,.6);
      box(body,carbon,s*.407,.615,.518,.573,.705,.129).rotation.x=.18;
      box(body,trim,s*.407,.978,.569,.296,.202,.134);
-     box(body,paintwork,s*.744,1.013,-.72,.089,.076,.98).rotation.x=.607;
+     box(body,paintwork,s*.744,1.013,-.72,.089,.076,.98).rotation.x=-.607;
+     box(body,paintwork,s*.775,1.222,.171,.076,.067,1.078);
+     box(body,carbon,s*.79,1.023,.718,.086,.483,.094).rotation.z=s*.24;
      const door=group(body,s*.93,.185,-.88);
      doors.push({door,s});
      box(door,paintwork,0,.288,.842,.096,.563,1.685);

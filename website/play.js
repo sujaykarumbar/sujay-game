@@ -5,7 +5,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
   const clamp=(x,a,b)=>max(a,min(b,x)),mix=(x,y,k,dt)=>x+(y-x)*(1-Math.exp(-k*dt)),delta=(a,b)=>atan2(sin(b-a),cos(b-a));
   const keys=new Set(),places=$('finder'),settings=$('settings'),radar=$('radar').getContext('2d'),seen=new Set();
   const pos=hero.position,probe=new T.Vector3(),ray=new T.Raycaster(),cursor=new T.Vector2();
-  let rest=null,vaultPoint=null,plus,displays,missions,street,jumpTime=Infinity,jumpCam=0,speedCam=0,stepPhase=0;
+  let curveLean=0,turnMemory=1,rest=null,vaultPoint=null,plus,displays,missions,street,jumpTime=Infinity,jumpCam=0,speedCam=0,stepPhase=0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
   function jump(){
     if(rest){rest.out=true;return}
@@ -176,7 +176,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     const current=i<0?scene:getRooms()[i].scene;
     current.add(cast,hero,shadow,fill);
     heading=look=yaw=a;pitch=tilt=i<0?.181:.145;zoom=i<0?4.32:4.05;
-    jumpTime=Infinity;jumpCam=speedCam=stepPhase=hero.userData.lift=0;
+    jumpTime=Infinity;curveLean=jumpCam=speedCam=stepPhase=hero.userData.lift=0;
     hero.visible=shadow.visible=true;
     vx=vz=lagX=lagZ=0;pos.set(x,ground(i,x,z),z);camY=pos.y;camDist=zoom;
     if(!challenge && i===-1 && x===1 && z===17.5){
@@ -277,6 +277,12 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
       }
       const [x,z]=route[0],distTo=hypot(x-pos.x,z-pos.z);
       dx=(x-pos.x)/distTo;dz=(z-pos.z)/distTo;speed=min(5.85,distTo/dt);
+      if(route.length>1){
+        // Brake ahead of a sharp corner instead of sliding past a building edge.
+        const next=route[1],ex=next[0]-x,ez=next[1]-z;
+        const bend=(dx*ex+dz*ez)/max(.001,hypot(ex,ez));
+        speed=min(speed,Math.sqrt(17*distTo+(1.35+4.5*max(0,bend))**2))
+      }
       if(t-touchTime>1)look+=delta(look,atan2(-dx,-dz))*(1-Math.exp(-5*dt))
     }
     if(busy){dx=dz=0}
@@ -287,7 +293,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     if(automatic){
       // Ease in without overshooting the last short section of a waypoint.
       const remaining=dist(destination||{x:route.at(-1)[0],z:route.at(-1)[1]});
-      speed=min(speed,hypot(vx,vz)+dt*12,max(2,(remaining-1.6)*3.3))
+      speed=min(speed,hypot(vx,vz)+dt*12,max(.65,Math.sqrt(19*max(.025,remaining-1.54))))
     }
     // Keep forward momentum in flight and let a fast reversal carry weight.
     const opposing=(vx*dx+vz*dz)<-.6;
@@ -319,6 +325,8 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     let turn=0;
     if(travel>.035){
       turn=delta(heading,atan2(oldX-pos.x,oldZ-pos.z));
+      if(abs(turn)>3.06)turn=turnMemory*abs(turn);
+      else if(abs(turn)>.04)turnMemory=Math.sign(turn);
       const angularRate=pose.height>.03?5:travel>2.6?8.8:11.5;
       heading+=clamp(turn*(1-Math.exp(-angularRate*dt)),-dt*10,dt*10)
     }
@@ -333,7 +341,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     pos.y=mix(pos.y-(hero.userData.lift||0),floor,25,dt)+pose.height;
     if(rest)pos.y=floor-.295*pose.sit;
     hero.userData.lift=pose.height;
-    hero.rotation.y=heading;pose.wave=plus?.wave()||0;
+    hero.rotation.y=heading;pose.wave=plus?.wave()||0;pose.footing=!rest;
     actor.animate(travel,dt,t,clamp(turn,-1,1),pose);
     shadow.scale.setScalar(1+pose.height*.29);
     shadow.material.opacity=1-pose.height*.54;
@@ -346,7 +354,8 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
       const sx=sin(yaw),sz=cos(yaw),targetX=pos.x-lagX,targetZ=pos.z-lagZ;
       speedCam=mix(speedCam,reduced||portrait?0:clamp((travel-1.65)/3.6,0,1),4.7,dt);
       jumpCam=mix(jumpCam,reduced?0:pose.height*.39-pose.crouch*.073,10,dt);
-      stepPhase+=travel*dt/(1.48+2.04*speedCam)*4*PI;
+      stepPhase+=travel*dt/(1.32+1.64*speedCam)*4*PI;
+      curveLean=mix(curveLean,reduced?0:clamp(turn,-.85,.85)*speedCam,6.3,dt);
       const targetZoom=zoom+.32*speedCam;
       let length=targetZoom;
       for(let d=.12;d<targetZoom;d+=.12)if(hit(room,targetX+d*sx,targetZ+d*sz,.13,true)){length=max(.18,d-.16);break}
@@ -368,7 +377,9 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
       const viewHeight=Math.tan(fovWide*PI/360)*camDist*inv+Math.tan(tight*PI/360)*radius*blend;
       const arm=Math.min(Math.max(camDist,radius),viewHeight/Math.tan(lens*PI/360));
       camera.position.set(fx+arm*sx,inv*(cy+camDist*Math.tan(pitch)+close*1.53)+blend*(camY+1.582+radius*Math.tan(pitch)),fz+arm*sz);
-      camera.lookAt(fx-sx*.1*inv,inv*(cy-.11-close*1.04)+blend*(camY+1.582),fz-sz*.1*inv)
+      const side=inv*curveLean*.17;
+      camera.lookAt(fx-sx*.1*inv-sz*side,inv*(cy-.11-close*1.04)+blend*(camY+1.582),fz-sz*.1*inv+sx*side);
+      camera.rotateZ(-curveLean*.013*inv)
     }
   }
   function map(){
@@ -588,7 +599,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
   }
   function vehicleStep(v,mult,dt,cycle){
     if(v.claimed){v.mesh.visible=false;return 0}
-    const alongX=v.axis==='x',p=v.mesh.position;
+    const oldSpeed=v.speed,alongX=v.axis==='x',p=v.mesh.position;
     const ahead=(alongX?pos.x-p.x:pos.z-p.z)*v.dir,side=abs(alongX?pos.z-p.z:pos.x-p.x);
     let speed=v.baseSpeed*mult;
     if(side<2.6&&ahead>.05)speed=min(speed,max(0,(ahead-4.8)*1.85));
@@ -596,9 +607,29 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     speed=min(speed,headroom*2.7);
     v.speed=min(headroom/max(dt,.00001),mix(v.speed,speed,speed<v.speed?16:3,dt));
     v.mesh.visible=(side>1.44||abs(ahead)>3.3)&&!((missions.driving()||plus?.race())&&abs(p.z-82)<9);
+    v.mesh.userData.drive?.(v.speed,oldSpeed,dt);
     return v.speed*dt*v.dir
   }
-  return {init,resize,vehicleStep,overview,isOverview:()=>overviewMode,point:()=>pos,afterRender:()=>plus?.postRender(),suspended:()=>paused||missions?.opened()||plus?.opened(),showPerson(p){
+  function startFilm(){
+    if(plus.opened()||missions.opened()||paused)return null;
+    if(room>=0||busy||street.active()||missions.active()||plus.active()||rest||jumpTime<1.18){
+      notify('Return to free roam on foot to watch the cinematic.',3400);return null
+    }
+    closeMenus();release();
+    const point=hero.position.clone(),rotation=hero.rotation.clone(),savedFill=fill.position.clone();
+    const bonus=hero.getObjectByName('mission-stars');
+    const lights=bonus?.visible;
+    if(bonus)bonus.visible=false;
+    const restore=()=>{
+      hero.position.copy(point);hero.rotation.copy(rotation);hero.visible=shadow.visible=true;cast.visible=false;
+      shadow.position.set(point.x,point.y+.018,point.z+.07);fill.position.copy(savedFill);
+      actor.animate(0,.35,0,0);
+      if(bonus)bonus.visible=lights;
+      release();resize()
+    };
+    return {actor,cast,shadow,fill,shade:projectShadow,restore}
+  }
+  return {startFilm,init,resize,vehicleStep,overview,isOverview:()=>overviewMode,point:()=>pos,afterRender:()=>plus?.postRender(),suspended:()=>paused||missions?.opened()||plus?.opened(),showPerson(p){
     if(hypot(pos.x-p.x,pos.z-p.z)<1.25)return false;
     if(overviewMode)return true;
     // Keep the line from the chase camera to Sujay clear of passers-by.

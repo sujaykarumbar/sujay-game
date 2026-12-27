@@ -2,9 +2,19 @@
 
 **Sujay S G — Beyond the Code**
 
-[Play the portfolio](https://sujay-game.vercel.app) · [Import into Vercel](https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2Fsujaykarumbar%2Fsujay-game)
+[Play the portfolio](https://sujay-game.vercel.app) · [Watch the cinematic](https://sujay-game.vercel.app/?cinema=1) · [Import into Vercel](https://vercel.com/new/import?s=https%3A%2F%2Fgithub.com%2Fsujaykarumbar%2Fsujay-game)
 
 Aurelia is a Three.js portfolio with a static solo game and an optional multiplayer server. The character starts in Central Park. Six buildings lead to walkable interiors, with a brief fade at each entrance.
+
+## Cinematic
+
+Choose **Cinematic** while on foot outdoors. Eight real-time shots follow Sujay from the waterfront to a drive across the suspension bridge and a motorcycle ride through the city at sunset. The normal game link starts in free roam. The dedicated cinematic link plays the sequence once and returns to the game. On slower devices the playback can take longer than the nominal 42 seconds.
+
+Move the pointer or tap to reveal the controls. Press **Space** to pause, use **← / →** to change shots and **Esc** to return to your original position and time of day. The camera sequence uses the same city, character rig, vehicle models and mount animation as free roam. It runs locally without streaming video.
+
+The scene is authored in `website/district.js` and `website/city.html`. Edit the camera rails in `website/cinema.js` and the shared animation in `website/character.js` and `website/streets.js`. The six marked portfolio buildings have walkable interiors. Other storefronts and the distant skyline are scenery.
+
+Run `npm ci` and `npm test` from the repository root for the full test suite. The cinematic checks sample camera clearance, sight lines past the monorail, playback controls and restoration. The rig tests measure foot sliding on the supplied character. Use hardware acceleration for the best results. The software fallback simplifies lighting and lowers the rendering resolution in motion.
 
 ## Free-roam driving
 

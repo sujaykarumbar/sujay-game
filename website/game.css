@@ -94,3 +94,20 @@ body.portrait #markers,body.portrait #glass #prompt,body.portrait #glass #mapBut
 @media(max-width:960px){#actions #portraitView span{display:none}#actions #portraitView{padding:10px}}
 @media(max-width:480px){#actions #portraitView{position:fixed;top:72px;right:12px;border-radius:100%;padding:11px}#glass #message{max-width:63vw}#glass #trip{top:125px}}
 @media(max-width:360px){#actions #clock{font-size:11px;padding:6px}#actions #places{font-size:11px;padding:6px}#location small{font-size:7px}#location #district{font-size:12px}}
+
+/* Full-bleed camera mode keeps the canvas live. The controls reappear on touch or focus. */
+body.screening>:not(#canvas-container,#filmControls,script,style){display:none!important}
+#filmControls{position:fixed;inset:0;z-index:9999;color:#fff;overflow:hidden;--bars:clamp(12px,5vh,55px);--veil:1;
+ background:linear-gradient(#05080c 0 var(--bars),transparent var(--bars) calc(100% - var(--bars)),#05080c calc(100% - var(--bars))),radial-gradient(ellipse at center,transparent 52%,#13142842 100%)}
+#filmControls:before{content:'';position:absolute;inset:0;background:#05080c;opacity:var(--veil);pointer-events:none}
+.filmDock{position:absolute;left:50%;bottom:calc(8px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;transform:translateX(-50%);background:#0a121ce8;padding:6px 7px 6px 15px;border:1px solid #fff3;border-radius:32px;font:600 12px/1.3 Arial,sans-serif;transition:opacity .32s}
+#filmStep{min-width:136px;letter-spacing:.035em;font-size:11px;color:#d1dbdd;white-space:pre}
+#filmControls button{padding:0 12px;background:#ffffff12;cursor:pointer;color:#fff;height:34px;font:inherit;border-radius:19px;white-space:nowrap}
+#filmControls #filmBack,#filmControls #filmNext{font-size:22px}
+#filmControls #filmSkip{color:#071621;background:#8df5dc;padding-inline:17px}
+#filmControls button:hover{background:#ffffff38}
+#filmControls button:focus-visible{outline:2px solid #ffde88}
+#filmProgress{position:absolute;bottom:0;width:100%;height:2px;background:#94fddf;transform-origin:0 50%;transition:opacity .25s}
+#filmControls.quiet{cursor:none}
+#filmControls.quiet .filmDock,#filmControls.quiet #filmProgress{opacity:0;pointer-events:none}
+@media(max-width:520px){#filmStep{display:none}.filmDock{padding:5px}}

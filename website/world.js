@@ -37,6 +37,12 @@ function cityPlan(){
    const offset=d.i===4?-3.2:3.2;
    return [d.x+Math.sin(a)*2.12+Math.cos(a)*offset,d.z+Math.cos(a)*2.12-Math.sin(a)*offset,a+Math.PI+Math.sign(offset)*1.22]
  }
+ const palms=[[-2.9,13.14,5.36],[4.9,13.14,6.85],[-2.9,-11.14,7.34],[4.9,-11.14,5.2],
+   [-16.85,-3.5,6.3],[-16.85,5.5,5.7],[18.85,-3.5,7.1],[18.85,5.5,6.5],
+   [-12,-35.8,7],[14,-35.8,6.45],[-34.56,12.32,7.18],[-34.56,-10.32,6.56],
+   [-66.42,37.22,6.75],[-52.23,37.5,5.29],[18.66,36.9,6.81],[-15.67,36.9,6.05],
+   [101.65,18.41,7.44],[101.65,-17.35,6.19],[102.1,37.36,7.2],[102.1,-35.72,7.41]];
+ for(const [x,z] of palms)disk(-1,x,z,.445);
  const bridges=[-80,-26,28,82];
  let parked=null;
  function parking(test){parked=test;grid=null}
@@ -112,5 +118,5 @@ function cityPlan(){
    const out=[];while(raw.length){let j=0;while(j<raw.length-1&&!line(-1,x,z,...raw[j],.43))j++;[x,z]=raw[j];out.push([x,z]);raw.length=j}
    return out
  }
- return {doors,exitPoint,areas,box,disk,spawns,hit,ground,path,line,parking}
+ return {palms,doors,exitPoint,areas,box,disk,spawns,hit,ground,path,line,parking}
 }

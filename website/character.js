@@ -52,12 +52,44 @@ function makeSujay(T) {
     const prev=anchor(b);bendTo.lerp(prev,1-weight);
     pointBone(a,b,bendTo);pointBone(b,c,end)
   }
+  // The four clips share a left heel strike at phase zero. Anchor only the loaded foot.
+  // Store the ankle in world space so the same correction also follows a turning pivot.
+  const steps=['L','R'].map((side,i)=>({side,shift:i*.5,planted:false,world:v3(),last:1}));
+  const savedFoot=new T.Quaternion(),limb=new T.Quaternion(),plant=v3();
+  function footfalls(active,jog,moving,turn){
+    if(active)rig.updateWorldMatrix(true,true);
+    for(const foot of steps){
+      const s=foot.side,u=(phase+foot.shift)%1,end=.505-.205*jog;
+      const ankle=joints.get('foot'+s)?.bone;
+      if(!active||!ankle||u>end||u<.018||Math.abs(turn)>.77){
+        foot.planted=false;continue
+      }
+      ankle.getWorldPosition(plant);
+      const error=foot.world.distanceTo(plant);
+      if(!foot.planted||foot.last>u||error>.218){
+        foot.world.copy(plant);foot.planted=true
+      }
+      foot.last=u;
+      const w=smooth(u,.018,.072)*(1-smooth(u,end-.085,end))*moving*(1-smooth(Math.abs(turn),.22,.77));
+      if(w<.001)continue;
+      const y=plant.y;
+      plant.sub(foot.world).clampLength(0,.115+.052*jog).multiplyScalar(-1).add(ankle.getWorldPosition(v3()));
+      plant.y=y;
+      root.worldToLocal(plant);
+      ankle.getWorldQuaternion(savedFoot);
+      const knee=anchor(joints.get('lowerleg01'+s).bone).sub(anchor(joints.get('upperleg01'+s).bone));
+      reach('upperleg01'+s,'lowerleg01'+s,'foot'+s,plant,knee,w);
+      // Keep the sole inclination from the capture as the heel rocks onto the toes.
+      ankle.quaternion.copy(ankle.parent.getWorldQuaternion(limb).invert().multiply(savedFoot))
+    }
+  }
   function seatPose(p){
     const {seat,bike,side,arc,steer,rest,power}=p;
     const lean=bike?.37+.14*power:-.1+.03*power;
+    const duck=bike?.14*arc:.51*arc;
     for(const [name,k] of [['spine03',.7],['spine01',.3],['head',-.79]]){
       const joint=joints.get(name);
-      if(joint)joint.bone.quaternion.multiply(offset.setFromEuler(angle.set(lean*seat*k,-steer*seat*.09,-arc*side*.072)))
+      if(joint)joint.bone.quaternion.multiply(offset.setFromEuler(angle.set((lean*seat+duck)*k,-steer*seat*.09-side*arc*.084,-arc*side*(bike?.153:.11))))
     }
     rig.updateWorldMatrix(true,true);
     for(const suffix of ['L','R']){
@@ -67,8 +99,8 @@ function makeSujay(T) {
       const turn=-(bike?.26:.95)*steer;
       const grip=bike?v3(s*.318*Math.cos(turn)+.34*Math.sin(turn),1.085,-.55-s*.318*Math.sin(turn)):
         v3(s*.146*Math.cos(turn),1.293+s*.13*Math.sin(turn),-.502-s*.066*Math.sin(turn));
-      const ankle=bike?v3(s*(.246+.102*down+.42*swing),.352-.258*down+.56*swing,-.007+.38*swing):
-        v3(s*.126,.82,-.62);
+      const ankle=bike?v3(s*(.246+.102*down+.42*swing),.352-.258*down+.595*swing,-.007+.56*swing):
+        v3(s*.126+(outer?0:side*.32*arc),.82-(outer?.12:.34)*arc,-.62+(outer?.095:.51)*arc);
       const legWeight=bike?(outer?Math.max(seat,arc):seat):Math.max(seat,arc*(outer?.81:.46));
       reach('upperleg01'+suffix,'lowerleg01'+suffix,'foot'+suffix,ankle,v3(s*(bike?.15:.02),.21,-1),legWeight);
       const foot=joints.get('foot'+suffix)?.bone;
@@ -77,7 +109,8 @@ function makeSujay(T) {
         q.multiply(offset.setFromEuler(angle.set(bike?-.105:.17,Math.PI,0)));
         foot.quaternion.slerp(q,legWeight)
       }
-      if(!bike&&!outer&&p.doorReach>0)grip.lerp(v3(-side*.49,.866,-.19),p.doorReach);
+      if(!bike&&!outer&&p.doorReach>0)grip.lerp(p.handle||v3(-side*.49,.866,-.19),p.doorReach);
+      if(bike)grip.x-=side*(1-seat)*.31;
       reach('upperarm01'+suffix,'lowerarm01'+suffix,'wrist'+suffix,grip,v3(s*.45,-1,.22),Math.max(seat,p.doorReach&&!outer?p.doorReach:0))
     }
   }
@@ -94,8 +127,8 @@ function makeSujay(T) {
     const moving=smooth(rate,.025,1.06),jog=smooth(rate,1.76,3.38),run=smooth(rate,3.37,5.18);
     const gait=1-smooth(air,0,.68)*.97;
     const weights=[1-moving*gait,(moving-jog)*gait,(jog-run)*gait,run*gait];
-    const stride=1.48+(2.42-1.48)*jog+(3.52-2.42)*run;
-    phase=(phase+dt*(.62*rate+.38*speed)/stride)%1;
+    const stride=1.32+.79*jog+.85*run;
+    phase=(phase+dt*(.22*rate+.78*speed)/stride*(1-.63*air))%1;
     breath=(breath+dt/4.6)%1;
     clips.forEach((action,i)=>{
       action.time=(i?phase:breath)*action.getClip().duration;
@@ -104,7 +137,7 @@ function makeSujay(T) {
     // Restore the sampled local rotations before the mixer reuses unchanged tracks.
     for(const {bone,base} of joints.values())bone.quaternion.copy(base);
     mixer.update(0);
-    const lean=accel*.13+crouch*.26+air*.144;
+    const lean=accel*.13+crouch*.26+air*.144+run*.047;
     rig.position.y=-.081*crouch*crouch;
     bend('spine03',lean*.64,glance*.29,-bank*.66);
     bend('spine01',lean*.36,glance*.2,-bank*.38);
@@ -119,6 +152,7 @@ function makeSujay(T) {
       bend('upperarm01'+side,s*air*.51+.26*crouch,.025*s*accel,s*air*.25);
       bend('lowerarm01'+side,-.48*air-.19*crouch)
     }
+    footfalls(pose.footing&&moving>.43&&!crouch&&!air&&!pose.sit,jog,moving,turn);
     if(pose.seat||pose.arc||pose.doorReach)seatPose(pose);
     greet+=((pose.wave?1:0)-greet)*(1-Math.exp(-dt*9));
     if(!pose.seat){

@@ -49,7 +49,19 @@ function softwareRenderer(){
   const cached=!moving&&!rain&&scene===lastScene&&now-cachedAt<220&&cachedMatrix.equals(vp)&&storedDepth?.length===depth.length&&storedFrame?.length===buf.length;
   if(cached){buf.set(storedFrame);depth.set(storedDepth)}else{
   depth.fill(0);
-  for(let y=0,k=0;y<H;y++){let l=Math.min(1,.38+1.8*y/H);for(let x=0;x<W;x++,k+=4){buf[k]=R*l;buf[k+1]=G*(.35+.65*l);buf[k+2]=B*(.75+.25*l);buf[k+3]=255}}
+  const atmosphere=scene.userData.sky,top=atmosphere?.topColor.value||fog,base=atmosphere?.horizonColor.value||fog;
+  const horizon=camera.matrixWorld.elements,dy=horizon[5]/camera.projectionMatrix.elements[5];
+  const sun=atmosphere?.lightDir.value,center=sun&&sun.clone().multiplyScalar(550).add(camera.position).project(camera);
+  const sunny=sun&&sun.y>-.05&&center.z<1&&center.z>0;
+  const cx=sunny?(1+center.x)*W*.5:0,cy=sunny?(1-center.y)*H*.5:0;
+  for(let y=0,k=0;y<H;y++){
+    const l=Math.sqrt(Math.max(0,Math.min(1,(1-2*y/H)*dy-horizon[9])));
+    const r=255*(base.r+(top.r-base.r)*l),g=255*(base.g+(top.g-base.g)*l),b=255*(base.b+(top.b-base.b)*l);
+    for(let x=0;x<W;x++,k+=4){
+      const light=sunny?62/(1+((x-cx)**2+(y-cy)**2)*84/(H*H)):0;
+      buf[k]=r+light;buf[k+1]=g+.85*light;buf[k+2]=b+.61*light;buf[k+3]=255
+    }
+  }
   }
   const renderObject=o=>{
    if(!o.isMesh||(!o.userData.actor&&!fr.intersectsObject(o)))return;
@@ -104,7 +116,8 @@ function softwareRenderer(){
     if(o.userData.actor)light=Math.max(.72,light*1.24);
     if(m.isMeshBasicMaterial)light=1;
     if(o.isSkinnedMesh)light=.82+.13*night+.062*ny-.04*nx+.046*nz;
-    light=Math.max(.18,Math.min(1.25,light));let fade=Math.min(.9,(inside?.006:.00195)*3/(a[u+2]+a[v+2]+a[w+2])),r=m.color.r*light*(1-fade),gg=m.color.g*light*(1-fade),b=m.color.b*light*(1-fade);
+    light=Math.max(.18,Math.min(1.25,light));let fade=Math.min(.9,(inside?.006:.00345)*3/(a[u+2]+a[v+2]+a[w+2])),r=m.color.r*light*(1-fade),gg=m.color.g*light*(1-fade),b=m.color.b*light*(1-fade);
+    if(color&&m.vertexColors&&!o.isSkinnedMesh){r*=color[j];gg*=color[j+1];b*=color[j+2]}
     if(o.isSkinnedMesh){
      if(tint){
       const j1=(idx?idx[i+1]:i+1)*3,j2=(idx?idx[i+2]:i+2)*3;
@@ -128,7 +141,7 @@ function softwareRenderer(){
       let z=f*a[u+2]+s*a[v+2]+h*a[w+2];if(z<=depth[k])continue;if(!isShadow)depth[k]=z;
       let off=k*4;
       if(tex){let l=(((f*a[u+3]+s*a[v+3]+h*a[w+3])/z&mask)+dim*((f*a[u+4]+s*a[v+4]+h*a[w+4])/z&mask))*4;if(isShadow){const amount=1-tex[l+3]/255*m.opacity;buf[off]*=amount;buf[off+1]*=amount;buf[off+2]*=amount;continue}
-      let glow=em?em[l]*m.emissiveIntensity:0;buf[off]=tex[l]*r+ar+glow;buf[off+1]=tex[l+1]*gg+ag+glow*.8;buf[off+2]=tex[l+2]*b+ab+glow*.5}
+      let glow=em?em[l]*m.emissiveIntensity*(1-fade)*.81:0;buf[off]=tex[l]*r+ar+glow;buf[off+1]=tex[l+1]*gg+ag+glow*.8;buf[off+2]=tex[l+2]*b+ab+glow*.5}
       else{buf[off]=255*r+ar;buf[off+1]=255*gg+ag;buf[off+2]=255*b+ab}
      }
     }

@@ -497,7 +497,7 @@
 .chip-btn{font-size:12px}.hud-dock .dock-row:last-child button{font-size:14px;padding:9px 16px}
 @media(max-width:1000px),(max-height:560px){.dock-row{justify-content:start;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;max-width:100%}.dock-row>*{flex-shrink:0}.hud-dock,.interior-dock{padding:10px;bottom:10px}.interior-top{flex-direction:column;gap:6px}.interior-actions{flex-wrap:wrap;gap:5px}.interior-desc,.hud-subtitle{display:none}.hud-header{max-width:62vw}.interior-card{padding:10px}.interior-title{font-size:15px}.icon-btn{font-size:11px;padding:8px}.chip-btn{white-space:nowrap}}
 </style>
-<link rel="stylesheet" href="game.css"><script src="world.js"></script><script src="GLTF128.js"></script><script src="character.js"></script><script src="catalog.js"></script><script src="displays.js"></script><link rel="stylesheet" href="missions.css"><script src="quests.js"></script><script src="mission-art.js"></script><script src="rides.js"></script><script src="missions.js"></script><link rel="stylesheet" href="streets.css"><script src="streets.js"></script><link rel="stylesheet" href="cityplus.css"><script src="life.js"></script><script src="multiplayer.js"></script><script src="dispatch.js"></script><script src="phone.js"></script><script src="play.js"></script></head>
+<link rel="stylesheet" href="game.css"><script src="world.js"></script><script src="district.js"></script><script src="GLTF128.js"></script><script src="character.js"></script><script src="catalog.js"></script><script src="displays.js"></script><link rel="stylesheet" href="missions.css"><script src="quests.js"></script><script src="mission-art.js"></script><script src="rides.js"></script><script src="missions.js"></script><link rel="stylesheet" href="streets.css"><script src="streets.js"></script><link rel="stylesheet" href="cityplus.css"><script src="life.js"></script><script src="multiplayer.js"></script><script src="dispatch.js"></script><script src="phone.js"></script><script src="play.js"></script><script src="cinema.js"></script></head>
 <body><script>window.addEventListener('error',()=>{const loader=document.querySelector('#loader');if(loader&&!loader.classList.contains('hidden')){loader.innerHTML='<p>City unavailable. Enable WebGL or use Portfolio above.</p>';}})</script>
   <div id="loader">
     <div class="loader-ring"></div>
@@ -507,6 +507,16 @@
 
   <div id="canvas-container"></div>
 
+  <section id="filmControls" aria-label="Cinematic playback" hidden>
+    <div class="filmDock">
+      <span id="filmStep"></span>
+      <button id="filmBack" aria-label="Previous shot" aria-keyshortcuts="ArrowLeft">‹</button>
+      <button id="filmPause" aria-keyshortcuts="Space">Pause</button>
+      <button id="filmNext" aria-label="Next shot" aria-keyshortcuts="ArrowRight">›</button>
+      <button id="filmSkip" aria-keyshortcuts="Escape">Play city ↗</button>
+    </div>
+    <i id="filmProgress"></i>
+  </section>
   <div id="glass">
     <div id="location" class="panel"><i class="loc"></i><div><small id="region">Aurelia Metropolis</small><strong id="district">Central Park</strong></div></div>
     <div id="markers"></div>
@@ -606,7 +616,7 @@
       const plan=cityPlan();
       const container = document.getElementById('canvas-container');
       const scene = new THREE.Scene();
-      scene.fog = new THREE.FogExp2(0xbfd8f2, 0.0021);
+      scene.fog = new THREE.FogExp2(0xbfd8f2, 0.00435);
 
       const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.065, 1200);
 
@@ -652,7 +662,7 @@
       // 3. PROCEDURAL PBR CANVAS TEXTURES
       // ============================================================
       function createFacadeTextureSet(options) {
-        const w = 256, h = 512;
+        const w = 512, h = 1024;
         const cDiff = document.createElement('canvas');
         cDiff.width = w; cDiff.height = h;
         const d = cDiff.getContext('2d');
@@ -686,8 +696,8 @@
         const rows = options.rows;
         const cellW = w / cols;
         const cellH = h / rows;
-        const padX = options.padX;
-        const padY = options.padY;
+        const padX = options.padX*1.69;
+        const padY = options.padY*1.78;
 
         for (let r = 0; r < rows; r++) {
           // Optional horizontal spandrel band
@@ -709,14 +719,18 @@
             d.fillStyle = tone < 0.35 ? options.winDark : (tone < 0.78 ? options.winMid : options.winLight);
             d.fillRect(x, y, ww, hh);
 
-            // Diagonal reflection hint
-            d.fillStyle = 'rgba(255,255,255,0.09)';
-            d.beginPath();
-            d.moveTo(x, y);
-            d.lineTo(x + ww * 0.55, y);
-            d.lineTo(x, y + hh * 0.65);
-            d.closePath();
-            d.fill();
+            // The reflected sky deepens into the floor below. Slats and inset reveal
+            // are part of the surface, with individual room lighting after dusk.
+            const shine=d.createLinearGradient(x,y,x+ww*.23,y+hh);
+            shine.addColorStop(0,'#0915258c');shine.addColorStop(.18,'#bedbfa41');
+            shine.addColorStop(.68,'#d8edff0f');shine.addColorStop(1,'#06162499');
+            d.fillStyle=shine;d.fillRect(x,y,ww,hh);
+            d.fillStyle='#131d2e96';d.fillRect(x,y,ww,2);d.fillRect(x,y,1.65,hh);
+            d.fillStyle='#f9e7cf54';d.fillRect(x,y+hh-1.25,ww,1.25);
+            if(tone>.72){
+              d.fillStyle='#c3d3d448';
+              for(let k=0;k<6;k++)d.fillRect(x+1,y+k*2.8,ww-1,1.4)
+            }
 
             // Window mullions / blinds
             if (options.mullions) {
@@ -751,6 +765,11 @@
                   : `rgb(${255}, ${180 + Math.floor(rand()*35)}, ${110 + Math.floor(rand()*25)})`;
               e.fillStyle = color;
               e.fillRect(x + 0.5, y + 0.5, ww - 1, hh - 1);
+              e.fillStyle='#080f1ccc';e.fillRect(x+ww*.51,y,1.5,hh);
+              e.fillRect(x,y+hh*.22,ww,1.33);
+              e.fillStyle='#121f3e7c';e.fillRect(x,y+hh*.73,ww,hh*.27);
+              if(tone<.66)e.fillRect(x+ww*tone,y+hh*.59,ww*.21,hh*.18);
+              e.fillStyle='#fff5beaa';e.fillRect(x+ww*.12,y+hh*.11,ww*.74,1.8);
             }
           }
         }
@@ -760,12 +779,12 @@
           tex.wrapS = THREE.RepeatWrapping;
           tex.wrapT = THREE.RepeatWrapping;
           tex.anisotropy = 4;
-          if (isColor) tex.encoding = THREE.sRGBEncoding;
+          if (isColor) tex.encoding = THREE.LinearEncoding;
           return tex;
         };
 
         return {
-          map: makeTex(cDiff, true),
+          rows,cols,map: makeTex(cDiff, true),
           emissiveMap: makeTex(cEmis, true),
           bumpMap: makeTex(cBump, false)
         };
@@ -804,26 +823,22 @@
 
       function makeBuildingMaterial(setKey, repeatX, repeatY, opts = {}) {
         const base = facadeSets[setKey];
-        const map = base.map.clone();
-        const emis = base.emissiveMap.clone();
-        const bump = base.bumpMap.clone();
-        map.repeat.set(repeatX, repeatY);
-        emis.repeat.set(repeatX, repeatY);
-        bump.repeat.set(repeatX, repeatY);
-        map.needsUpdate = true;
-        emis.needsUpdate = true;
-        bump.needsUpdate = true;
-
+        if(opts.height)repeatY=Math.max(1,Math.round(opts.height/3.32))/base.rows;
+        if(opts.width)repeatX=Math.max(1,Math.round(opts.width/2.33))/base.cols;
+        const {map,emissiveMap:emis,bumpMap:bump}=base;
         const mat = new THREE.MeshStandardMaterial({
           map,
           emissiveMap: emis,
           emissive: new THREE.Color(0xfff1d6),
           emissiveIntensity: 0.08,
           bumpMap: bump,
-          bumpScale: opts.bumpScale ?? 0.14,
+          bumpScale: opts.bumpScale ?? 0.058,
           roughness: opts.roughness ?? 0.35,
           metalness: opts.metalness ?? 0.55
         });
+        // Bake the floor count into mesh UVs. Every tower in a style shares one
+        // set of three GPU textures, even when heights and bay counts differ.
+        mat.userData.bays=[repeatX,repeatY];
         nightEmissiveMaterials.push(mat);
         return mat;
       }
@@ -1030,12 +1045,12 @@
       sunLight.shadow.mapSize.height = 2048;
       sunLight.shadow.camera.near = 20;
       sunLight.shadow.camera.far = 420;
-      const sCam = 165;
+      const sCam = 96;
       sunLight.shadow.camera.left = -sCam;
       sunLight.shadow.camera.right = sCam;
       sunLight.shadow.camera.top = sCam;
       sunLight.shadow.camera.bottom = -sCam;
-      sunLight.shadow.bias = -0.0005;
+      sunLight.shadow.bias = -0.000245;sunLight.shadow.normalBias=.083;
       scene.add(sunLight);
 
       const fillLight = new THREE.DirectionalLight(0x7ca7d9, 0.35);
@@ -1062,7 +1077,7 @@
         }
         g.position.set(randRange(-260, 260), randRange(115, 165), randRange(-260, 260));
         g.userData.speed = randRange(1.4, 3.6);
-        scene.add(g);
+        g.visible=false; // Sky shader supplies the cloud layer.
         clouds.push(g);
       }
 
@@ -1108,7 +1123,7 @@
       scene.add(riverBed);
 
       // Animated Water Surface
-      const waterGeo = new THREE.PlaneGeometry(30, 900, 16, 80);
+      const waterGeo = new THREE.PlaneGeometry(30, 900, renderer.software?16:30, renderer.software?80:360);
       const waterMat = new THREE.MeshStandardMaterial({
         color: 0x165f82,
         roughness: 0.14,
@@ -1116,6 +1131,22 @@
         transparent: true,
         opacity: 0.92
       });
+      // Break up the reflected horizon with moving ripples and a narrow sun path.
+      waterMat.onBeforeCompile=shader=>{
+        shader.uniforms.riverSky=skyUniforms.horizonColor;
+        shader.uniforms.riverSun=skyUniforms.lightDir;
+        shader.uniforms.riverTime=skyUniforms.cloudTime;
+        shader.fragmentShader='uniform vec3 riverSky,riverSun; uniform float riverTime;\n'+shader.fragmentShader.replace('#include <tonemapping_fragment>',`
+          vec3 worldView=inverseTransformDirection(normalize(vViewPosition), viewMatrix);
+          vec3 waveNormal=inverseTransformDirection(normal,viewMatrix);
+          vec3 ray=reflect(-worldView,waveNormal);
+          float fresnel=pow(1.-max(0.,dot(worldView,waveNormal)),3.);
+          float glint=pow(max(0.,dot(ray,riverSun)),116.)*smoothstep(-.02,.12,riverSun.y);
+          float ripples=.82+.12*sin(vViewPosition.y*8.+riverTime*1.4+sin(vViewPosition.x*4.3+riverTime));
+          gl_FragColor.rgb=mix(gl_FragColor.rgb,riverSky*ripples,.09+.33*fresnel)
+            +glint*vec3(1.,.7,.4)*ripples;
+          #include <tonemapping_fragment>`);
+      };
       waterMesh = new THREE.Mesh(waterGeo, waterMat);
       waterMesh.rotation.x = -Math.PI / 2;
       waterMesh.position.set(60, -0.65, 0);
@@ -1394,12 +1425,12 @@
         const g = new THREE.Group();
         g.position.set(x, SIDEWALK_Y, z);
 
-        const glassMat = makeBuildingMaterial('glassBlue', 2, 4, { roughness: 0.16, metalness: 0.85 });
+        const glassMat = makeBuildingMaterial('glassBlue', 1.5, 10/16, { roughness: 0.16, metalness: 0.85 });
         const trimMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.3, metalness: 0.8 });
         const glowMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
 
         // Podium
-        const podium = new THREE.Mesh(new THREE.BoxGeometry(26, 7, 26), makeBuildingMaterial('limestone', 2, 1, { roughness: 0.6 }));
+        const podium = new THREE.Mesh(new THREE.BoxGeometry(26, 7, 26), makeBuildingMaterial('limestone', 1.83, .25, { roughness: 0.6 }));
         podium.position.y = 3.5; podium.castShadow = true; podium.receiveShadow = true; g.add(podium);
 
         // Tier 1
@@ -1445,7 +1476,7 @@
       function buildTwistedTower(x, z) {
         const g = new THREE.Group();
         g.position.set(x, SIDEWALK_Y, z);
-        const mat = makeBuildingMaterial('glassTeal', 1.6, 1.0, { roughness: 0.18, metalness: 0.78 });
+        const mat = makeBuildingMaterial('glassTeal', 1, 1/16, { roughness: 0.18, metalness: 0.78 });
         const slabMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.65 });
 
         const segments = 14;
@@ -1483,7 +1514,7 @@
         step1.position.y = 0.7; step1.receiveShadow = true; step1.castShadow = true; g.add(step1);
 
         // Main classical hall body
-        const hall = new THREE.Mesh(new THREE.BoxGeometry(24, 11, 18), makeBuildingMaterial('limestone', 2, 1, { roughness: 0.65 }));
+        const hall = new THREE.Mesh(new THREE.BoxGeometry(24, 11, 18), makeBuildingMaterial('limestone', 1.83, .25, { roughness: 0.65 }));
         hall.position.y = 1.4 + 5.5; hall.castShadow = true; hall.receiveShadow = true; g.add(hall);
 
         // Front classical columns
@@ -1517,7 +1548,7 @@
       function buildArtDecoTower(x, z) {
         const g = new THREE.Group();
         g.position.set(x, SIDEWALK_Y, z);
-        const decoMat = makeBuildingMaterial('glassBronze', 2, 3, { roughness: 0.32, metalness: 0.6 });
+        const decoMat = makeBuildingMaterial('glassBronze', 1.333, 7/14, { roughness: 0.32, metalness: 0.6 });
         const trimMat = new THREE.MeshStandardMaterial({ color: 0xd4a957, roughness: 0.35, metalness: 0.75 });
 
         const b1 = new THREE.Mesh(new THREE.BoxGeometry(19, 24, 19), decoMat);
@@ -1623,40 +1654,20 @@
       }
 
       // Reusable Detailed Standard Buildings (Glass Office, Brick Residential, Retail Podium)
+      const coast=waterfront(THREE,scene,plan,renderer.software,skyUniforms);
       function buildGenericBuilding(x, z, w, d, h, style) {
         const g = new THREE.Group();
         g.position.set(x, SIDEWALK_Y, z);
 
-        const rX = Math.max(1, Math.round(w / 10));
-        const rY = Math.max(1, Math.round(h / 16));
-        const mat = makeBuildingMaterial(style, rX, rY, {
-          roughness: style.startsWith('glass') ? 0.24 : 0.72,
-          metalness: style.startsWith('glass') ? 0.68 : 0.12
-        });
-
-        // Ground retail awning podium on many buildings
-        let bodyBaseY = 0;
-        if (h > 14 && rand() < 0.7) {
-          const podH = randRange(3.2, 4.8);
-          const podMat = new THREE.MeshStandardMaterial({
-            color: style === 'brickWarm' ? 0x5c473e : 0x3b4654, roughness: 0.7
-          });
-          const pod = new THREE.Mesh(new THREE.BoxGeometry(w + 0.6, podH, d + 0.6), podMat);
-          pod.position.y = podH / 2; pod.castShadow = true; pod.receiveShadow = true; g.add(pod);
-          bodyBaseY = podH;
-
-          // Storefront colored awning
-          const awningColors = [0xc2410c, 0x0f766e, 0x1d4ed8, 0xb91c1c, 0x334155];
-          const awn = new THREE.Mesh(
-            new THREE.BoxGeometry(w * 0.72, 0.35, 1.3),
-            new THREE.MeshStandardMaterial({ color: pick(awningColors), roughness: 0.7 })
-          );
-          awn.position.set(0, podH * 0.62, d / 2 + 0.8);
-          awn.rotation.x = 0.28;
-          g.add(awn);
-        }
-
-        const mainH = Math.max(5, h - bodyBaseY);
+        // Retain the same seeded city layout, including the roof setbacks and traffic.
+        if(h>14 && rand()<.7){rand();rand()}
+        const bodyBaseY=4.32,mainH=h-bodyBaseY;
+        const plinth=new THREE.Mesh(new THREE.BoxGeometry(w+.6,bodyBaseY,d+.6),
+          new THREE.MeshStandardMaterial({color:0x203044,roughness:.55}));
+        plinth.position.y=bodyBaseY/2;plinth.castShadow=plinth.receiveShadow=true;g.add(plinth);
+        const styleMat=(width,height)=>makeBuildingMaterial(style,1,1,{width,height,
+          roughness:style.startsWith('glass')?.24:.78,metalness:style.startsWith('glass')?.49:.11});
+        const mat=styleMat(w,mainH);
         const body = new THREE.Mesh(new THREE.BoxGeometry(w, mainH, d), mat);
         body.position.y = bodyBaseY + mainH / 2;
         body.castShadow = true; body.receiveShadow = true;
@@ -1666,7 +1677,7 @@
         // Setback upper tier on taller towers
         if (h > 28 && rand() < 0.55) {
           const upH = randRange(7, 15);
-          const up = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, upH, d * 0.72), mat);
+          const up = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, upH, d * 0.72), styleMat(w*.72,upH));
           up.position.y = topY + upH / 2;
           up.castShadow = true;
           g.add(up);
@@ -1676,20 +1687,12 @@
           addRooftopDetails(g, w, d, topY, false);
         }
 
-        // Brick apartments get subtle wrap-around balcony strips
-        if (style === 'brickWarm' && mainH > 10) {
-          const balcMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.75 });
-          for (let by = bodyBaseY + 3.5; by < h - 2; by += 3.8) {
-            const bStrip = new THREE.Mesh(new THREE.BoxGeometry(w * 0.65, 0.45, 1.0), balcMat);
-            bStrip.position.set(0, by, d / 2 + 0.45);
-            g.add(bStrip);
-          }
-        }
+        coast.block(x,z,w,d,h,style,bodyBaseY,topY);
 
         // Occasional glowing billboard on corner downtown towers
         if (h > 20 && h < 48 && rand() < 0.16) {
           const boards = [
-            ['SUJAY SG', 'AI ENGINEERING', '#0f172a', '#0369a1', '#38bdf8'],
+            ['SUJAY SG', 'DATA SCIENCE', '#0f172a', '#0369a1', '#38bdf8'],
             ['NEXUS', 'DATA INTELLIGENCE', '#1e1b4b', '#4338ca', '#a5b4fc'],
             ['WEBMORPH', 'DIGITAL AGENCY', '#052e16', '#15803d', '#86efac']
           ];
@@ -1699,7 +1702,7 @@
             new THREE.PlaneGeometry(Math.min(w * 0.85, 10), 4.6),
             new THREE.MeshBasicMaterial({ map: bTex })
           );
-          board.position.set(0, bodyBaseY + mainH * 0.62, d / 2 + 0.35);
+          board.position.set(0, bodyBaseY + mainH * 0.68, d / 2 + 1.19);
           g.add(board);
         }
 
@@ -1715,6 +1718,7 @@
 
       function createTree(x, y, z, scale = 1) {
         const g = new THREE.Group();
+        if(x>35||Math.abs(z-1)<9){pick(leafPalette);coast.palm(x,z,6.23*scale);return}
         g.position.set(x, y, z);
         const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2 * scale, 0.3 * scale, 2.2 * scale, 6), trunkMat);
         trunk.position.y = 1.1 * scale; trunk.castShadow = true; g.add(trunk);
@@ -1768,10 +1772,10 @@
       const ftnBasin = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.6, 1.0, 28), ftnStone);
       ftnBasin.position.set(1, SIDEWALK_Y + 0.5, 1); ftnBasin.castShadow = true; ftnBasin.receiveShadow = true; scene.add(ftnBasin);
       const ftnWater = new THREE.Mesh(
-        new THREE.CylinderGeometry(4.6, 4.6, 0.9, 28),
+        new THREE.CylinderGeometry(4.98, 4.98, 0.9, 56),
         new THREE.MeshStandardMaterial({ color: 0x2299c7, roughness: 0.1, metalness: 0.6, transparent: true, opacity: 0.9 })
       );
-      ftnWater.position.set(1, SIDEWALK_Y + 0.58, 1); scene.add(ftnWater);
+      ftnWater.position.set(1, SIDEWALK_Y + 0.64, 1); scene.add(ftnWater);
       const ftnSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.9, 2.8, 12), ftnStone);
       ftnSpire.position.set(1, SIDEWALK_Y + 1.5, 1); ftnSpire.castShadow = true; scene.add(ftnSpire);
 
@@ -1947,6 +1951,16 @@
       // ============================================================
       // 8B. EXTRA REALISM: FERRIS WHEEL, ELEVATED MONORAIL, BENCHES
       // ============================================================
+      coast.landmarks();coast.planting();coast.fountain();coast.sidewalk();
+      coast.distanceCity(makeBuildingMaterial);
+      scene.traverse(o=>{
+        const repeat=o.material?.userData?.bays;
+        if(!repeat)return;
+        // Distant towers share their source cube, so never edit that geometry in place.
+        const copy=o.geometry.clone(),uv=copy.attributes.uv;
+        for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*repeat[0],uv.getY(j)*repeat[1]);
+        o.geometry=copy
+      });
       // Park Benches around Central Fountain
       const benchWoodMat = new THREE.MeshStandardMaterial({ color: 0x7c4a2d, roughness: 0.85 });
       for (let i = 0; i < 8; i++) {
@@ -2139,61 +2153,15 @@
       // ============================================================
       // 9. ANIMATED TRAFFIC (CARS, BUSES, TAXIS, BOATS, AIRCRAFT)
       // ============================================================
-      const headlightMat = new THREE.MeshBasicMaterial({ color: 0xffffe0 });
-      const taillightMat = new THREE.MeshBasicMaterial({ color: 0xff2a20 });
       const carGlassMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.15, metalness: 0.85 });
       const wheelMat = new THREE.MeshStandardMaterial({ color: 0x18181b, roughness: 0.9 });
 
       function createVehicleMesh(type) {
-        const g = new THREE.Group();
-        let bodyCol, len, w, h, cabLen, cabH;
-        if (type === 'bus') {
-          bodyCol = pick([0x2563eb, 0xdc2626, 0x0f766e]); len = 6.2; w = 2.05; h = 2.15; cabLen = 0; cabH = 0;
-        } else if (type === 'taxi') {
-          bodyCol = 0xfacc15; len = 3.6; w = 1.68; h = 0.72; cabLen = 1.9; cabH = 0.62;
-        } else if (type === 'truck') {
-          bodyCol = 0xf8fafc; len = 5.0; w = 1.95; h = 1.9; cabLen = 0; cabH = 0;
-        } else {
-          bodyCol = pick([0xef4444, 0x3b82f6, 0xe2e8f0, 0x1e293b, 0x10b981, 0x64748b, 0xf97316, 0x8b5cf6]);
-          len = 3.4; w = 1.62; h = 0.68; cabLen = 1.8; cabH = 0.58;
-        }
-
-        const bMat = new THREE.MeshStandardMaterial({ color: bodyCol, roughness: 0.28, metalness: 0.62 });
-        const chassis = new THREE.Mesh(new THREE.BoxGeometry(w, h, len), bMat);
-        chassis.position.y = h / 2 + 0.32;
-        chassis.castShadow = true;
-        g.add(chassis);
-
-        if (cabLen > 0) {
-          const cab = new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, cabH, cabLen), carGlassMat);
-          cab.position.set(0, h + 0.3 + cabH / 2, -0.15);
-          cab.castShadow = true;
-          g.add(cab);
-        } else if (type === 'bus') {
-          const win = new THREE.Mesh(new THREE.BoxGeometry(w + 0.05, 0.78, len - 0.8), carGlassMat);
-          win.position.set(0, 1.55, 0);
-          g.add(win);
-        }
-
-        // Wheels
-        const wOffZ = len * 0.32;
-        const wOffX = w * 0.5;
-        [[-wOffX, wOffZ], [wOffX, wOffZ], [-wOffX, -wOffZ], [wOffX, -wOffZ]].forEach(([wx, wz]) => {
-          const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 8), wheelMat);
-          wheel.rotation.z = Math.PI / 2;
-          wheel.position.set(wx, 0.32, wz);
-          g.add(wheel);
-        });
-
-        // Headlights (front = +Z) & Taillights (rear = -Z)
-        [-w * 0.32, w * 0.32].forEach((lx) => {
-          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), headlightMat);
-          hl.position.set(lx, 0.68, len * 0.5 + 0.03);
-          g.add(hl);
-          const tl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.08), taillightMat);
-          tl.position.set(lx, 0.68, -len * 0.5 - 0.03);
-          g.add(tl);
-        });
+        const bodyCol=type==='bus'?pick([0x2563eb,0xdc2626,0x0f766e])
+          :type==='taxi'?0xfacc15:type==='truck'?0xf8fafc:
+          pick([0xbe403e,0x25608c,0xe2e8f0,0x1e293b,0x107263,0x64748b,0xb87342,0x4a465c]);
+        const [len,width]={bus:[6.2,2.05],taxi:[3.6,1.68],truck:[5,1.95],car:[3.4,1.62]}[type];
+        const g=coast.traffic(type,bodyCol,len,width);
         // Soft headlight beam cone (fades in at night)
         const beamMat = new THREE.MeshBasicMaterial({ color: 0xfff5c0, transparent: true, opacity: 0.0, depthWrite: false, blending: THREE.AdditiveBlending });
         const beam = new THREE.Mesh(new THREE.ConeGeometry(1.4, 6.2, 12, 1, true), beamMat);
@@ -2233,7 +2201,7 @@
             mesh.rotation.y = lane.dir === 1 ? 0 : Math.PI;
           }
           scene.add(mesh);
-          vehicles.push({ mesh, passenger:type==='car'||type==='taxi',paint:mesh.children[0].material.color.getHex(),half:type==='bus'?3.1:type==='truck'?2.5:1.8,axis: lane.axis, lanePos: lane.pos, dir: lane.dir, speed, baseSpeed: speed });
+          vehicles.push({ mesh, passenger:type==='car'||type==='taxi',paint:mesh.userData.paint,half:type==='bus'?3.1:type==='truck'?2.5:1.8,axis: lane.axis, lanePos: lane.pos, dir: lane.dir, speed, baseSpeed: speed });
           totalCars++;
         }
       });
@@ -2283,8 +2251,11 @@
         }
         p.scale.setScalar(.925+(i*7%9)*.016);
         p.userData.gait=(phase,strength=1)=>{
-          pelvis.position.y=.88+.022*Math.cos(phase*2);
-          torso.rotation.y=.115*Math.sin(phase);head.rotation.y=-torso.rotation.y*.75;
+          pelvis.position.y=.88+strength*.022*Math.cos(phase*2);
+          pelvis.position.x=.022*strength*Math.sin(phase);
+          pelvis.rotation.y=.091*strength*Math.cos(phase);
+          torso.rotation.z=.043*strength*Math.sin(phase);
+          torso.rotation.y=.115*strength*Math.sin(phase)-pelvis.rotation.y;head.rotation.y=-torso.rotation.y*.75;
           for(const {side,thigh,knee,arm,elbow} of joints){
             const wave=strength*side*Math.sin(phase),bend=.08+strength*.57*Math.pow(Math.max(0,side*Math.cos(phase)),2);
             thigh.rotation.x=-.41*wave-.44*bend;knee.rotation.x=bend;
@@ -2400,7 +2371,7 @@
         { h: 7.5,  top: 0x2d6da8, hor: 0xffcaa1, fog: 0xd9c2b8, sunCol: 0xffdfc2, sunInt: 1.15, hemi: 0.65, emis: 0.18, stars: 0.0,  exp: 1.04 },
         { h: 12.0, top: 0x1d5ea8, hor: 0xc2def7, fog: 0xbfd8f2, sunCol: 0xfff8eb, sunInt: 1.42, hemi: 0.78, emis: 0.04, stars: 0.0,  exp: 1.10 },
         { h: 16.0, top: 0x2864a8, hor: 0xc7dcf2, fog: 0xc2d6eb, sunCol: 0xfff1d6, sunInt: 1.32, hemi: 0.72, emis: 0.08, stars: 0.0,  exp: 1.08 },
-        { h: 18.0, top: 0x2d3b66, hor: 0xfc8d59, fog: 0xc78d79, sunCol: 0xff8c42, sunInt: 1.18, hemi: 0.52, emis: 0.62, stars: 0.12, exp: 1.02 },
+        { h: 18.0, top: 0x554777, hor: 0xffad77, fog: 0xe3a688, sunCol: 0xff8c42, sunInt: 1.18, hemi: 0.52, emis: 0.62, stars: 0.12, exp: 1.02 },
         { h: 19.6, top: 0x0b1530, hor: 0x36365e, fog: 0x1f2440, sunCol: 0x99b3e6, sunInt: 0.32, hemi: 0.28, emis: 1.35, stars: 0.78, exp: 0.95 },
         { h: 24.0, top: 0x050a18, hor: 0x13203b, fog: 0x0d172c, sunCol: 0x7ca2d9, sunInt: 0.22, hemi: 0.22, emis: 1.45, stars: 0.95, exp: 0.92 }
       ];
@@ -2458,6 +2429,8 @@
           sunLight.position.set(-sx * 0.5, Math.max(45, -sy * 0.5), -sz * 0.5);
         }
 
+        scene.userData.sky=skyUniforms;
+        scene.fog.density=.00455+.0015*clamp(1-sunLight.intensity,0,1);
         // Format readout HH:MM
         const hh = Math.floor(currentTime);
         const mm = Math.floor((currentTime - hh) * 60);
@@ -2611,7 +2584,7 @@
       }
       document.querySelectorAll('[data-time]').forEach(b=>b.addEventListener('click',refreshSky));timeSlider.addEventListener('input',refreshSky);
       // Initialize lighting & hide loader
-      applyTimeOfDay(16.95);refreshSky();
+      applyTimeOfDay(17.12);refreshSky();
       updateCameraTransform();
       setTimeout(() => {
         document.getElementById('loader').classList.add('hidden');
@@ -3339,6 +3312,7 @@
       const atmosphere=installAtmosphere({T:THREE,scene,renderer,camera,skyUniforms,applyTimeOfDay,refreshSky,
         sunLight,roadSurfaces,btnWeather,read:()=>[currentTime,isRaining],timeSlider});
       movement.init(atmosphere);
+      const cinema=cityCinema({T:THREE,scene,plan,camera,renderer,player:movement,atmosphere,vehicles,pedestrians});
       // 13. MAIN ANIMATION LOOP
       // ============================================================
       let prevTime = performance.now();
@@ -3348,7 +3322,9 @@
 
       function animate(now) {
         requestAnimationFrame(animate);
-        if(document.hidden||movement.suspended()){prevTime=now;return} const dt = Math.max(0,Math.min((now - prevTime) / 1000, 0.1));
+        if(document.hidden||movement.suspended()){prevTime=now;return}
+        const elapsed=Math.max(0,(now-prevTime)/1000);
+        const dt=Math.min(elapsed,.1);
         prevTime = now;
 
         // FPS counter
@@ -3358,14 +3334,17 @@
           frames = 0; fpsTimer = 0;
         }
 
-        if (autoRotate && !isDragging && !isPaused && activeInteriorIdx<0) {
+        if (!cinema.run() && autoRotate && !isDragging && !isPaused && activeInteriorIdx<0) {
           camState.desiredTheta += dt * 0.038;
         }
-        if(movement.isOverview())updateCameraTransform();
-        movement.update(dt,now/1000);
-        if(!isPaused&&activeInteriorIdx<0)atmosphere.tick(dt,now/1000);
+        if(!cinema.run()){
+          if(movement.isOverview())updateCameraTransform();
+          movement.update(dt,now/1000)
+        }
+        const live=cinema.run()?!cinema.paused():!isPaused;
+        if(live&&activeInteriorIdx<0)atmosphere.tick(dt,now/1000);
 
-        if (!isPaused && activeInteriorIdx<0) {
+        if (live && activeInteriorIdx<0) {
           simTime += dt;
 
           // Cycling traffic lights (8-second cycle)
@@ -3540,8 +3519,12 @@
           simTime+=dt;
           room.update?.(dt,simTime);
           renderer.render(room.scene,camera);
-        }else renderer.render(scene,camera);
-        movement.afterRender();
+        }else{
+          const view=cinema.tick(Math.min(.29,elapsed),now/1000);
+          coast.tick(view,simTime,Math.min(1,Math.max(0,Math.abs(currentTime-12)-5.28)));
+          renderer.render(scene,view)
+        }
+        if(!cinema.run())movement.afterRender();
       }
       requestAnimationFrame(animate);
     })();
