@@ -116,11 +116,11 @@ function installStreets({T,plan,scene,camera,actor,vehicles,people,approach,begi
  const angleDiff=(a,b)=>atan2(sin(b-a),cos(b-a));
  const factory=installRides(T,scene,camera,plan),fleet=[];
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- let closed=false,ramp=false,onStunt=false,wet=false,staged=null;
+ let closed=false,ramp=false,wet=false,staged=null;
  const tuning={bike:{model:0,color:null},car:{model:0,color:null}};
  const vehicleRoot=new T.Group();scene.add(vehicleRoot);
  let current=null,mode='foot',progress=0,access=null,enabled=true,orbit=0,lookDelay=0,viewYaw=0,viewTilt=.23;
- let onGas=false,onBrake=false,lastBump=-10,lastHUD=-1,walkFacing=0,travelled=0;
+ let lastBump=-10,lastHUD=-1,walkFacing=0,travelled=0;
  const cameraStart=new T.Vector3(),cameraRotation=new T.Quaternion(),focus=new T.Vector3();
  let rearView=false,cinematic=0;
  function setRear(on){
@@ -238,7 +238,7 @@ function installStreets({T,plan,scene,camera,actor,vehicles,people,approach,begi
  function exit(){
    if(mode==='stopping'){mode='drive';updatePanel();return}
    if(mode!=='drive')return;
-   if(closed)cockpit();mode='stopping';onGas=onBrake=onStunt=false;updatePanel()
+   if(closed)cockpit();mode='stopping';updatePanel()
  }
  function updatePanel(){
    const ready=mode==='drive';
@@ -250,7 +250,7 @@ function installStreets({T,plan,scene,camera,actor,vehicles,people,approach,begi
  function finish(){
    const v=current;
    v.mount=v.roll=v.pitch=v.steering=v.speed=v.door=0;v.brake=false;
-   display(v);clearInput();
+   display(v);
    v.world.traverse(o=>{if(o.isMesh)o.userData.actor=false});
    current=null;mode='foot';rebuild();
    document.body.classList.remove('in-vehicle','in-motion');
@@ -258,7 +258,6 @@ function installStreets({T,plan,scene,camera,actor,vehicles,people,approach,begi
    returnFoot(access.x,access.z,walkFacing,viewYaw);
    access=null
  }
- function clearInput(){onGas=onBrake=onStunt=false}
  function cockpit(){
    if(mode!=='drive')return;
    closed=!closed;current.cockpit=closed;actor.root.visible=!closed;
@@ -342,18 +341,18 @@ function installStreets({T,plan,scene,camera,actor,vehicles,people,approach,begi
    const v=current,previousX=v.x;
    if(mode==='drive'||mode==='stopping'){
      const braking=mode==='stopping';
-     const throttle=braking||handbrake?0:onBrake?-1:onGas?1:gas;
+     const throttle=braking||handbrake?0:gas;
      v.pitch-=v.wheelie;
      v.grip=wet?.81:1;
      const old=abs(v.speed);
-     v.drift=(!v.bike&&(handbrake||stunt||onStunt)&&old>4&&!braking);
-     const hit=advanceStreet(v,dt,braking?0:steer,throttle,handbrake||braking||(!v.bike&&(onStunt||stunt)),
+     v.drift=(!v.bike&&(handbrake||stunt)&&old>4&&!braking);
+     const hit=advanceStreet(v,dt,braking?0:steer,throttle,handbrake||braking||(!v.bike&&stunt),
        (x,z,a)=>streetBlocked(plan,v,x,z,a,fleet,vehicles,people),plan.ground(-1,v.x,v.z)>.2);
      if(hit&&old>2&&t-lastBump>.55){
        v.impacts++;v.damage=min(100,v.damage+old*1.65);notify('Impact · '+Math.round(100-v.damage)+'% condition',1450);lastBump=t
      }
      v.fuel=max(0,v.fuel-abs(v.speed)*dt*(v.model===2?.038:.052));
-     v.wheelie=mix(v.wheelie,v.bike&&(onStunt||stunt)&&!braking?ease(v.speed,3,12)*.47:0,1-Math.exp(-dt*5.2));
+     v.wheelie=mix(v.wheelie,v.bike&&stunt&&!braking?ease(v.speed,3,12)*.47:0,1-Math.exp(-dt*5.2));
      v.pitch+=v.wheelie;
      if(braking&&abs(v.speed)<.08&&v.wheelie>.01)v.wheelie*=.7;
      travelled+=abs(v.speed)*dt;
@@ -428,13 +427,7 @@ function installStreets({T,plan,scene,camera,actor,vehicles,people,approach,begi
    }
    c.restore()
  }
- function pedal(id,assign){
-   const b=$(id);
-   b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);assign(true)};
-   b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>assign(false)
- }
- pedal('stunt',v=>onStunt=v);$('cockpit').onclick=cockpit;
- pedal('accelerate',v=>onGas=v);pedal('reverse',v=>onBrake=v);
+ $('cockpit').onclick=cockpit;
  $('takeCar').onclick=()=>request('car');$('takeBike').onclick=()=>request('bike');
  $('getOut').onclick=exit;
  $('rearView').onclick=()=>setRear(!rearView);
@@ -452,7 +445,7 @@ function installStreets({T,plan,scene,camera,actor,vehicles,people,approach,begi
    }
    return ahead
  }
- return {refresh,draw,enable,enter,request,candidate,update,exit,clearInput,slowTraffic,orbitBy,
+ return {refresh,draw,enable,enter,request,candidate,update,exit,slowTraffic,orbitBy,
    tune,stage,cockpit,fleet,driving:()=>mode==='drive',ramp:b=>ramp=b,rain:b=>wet=b,
   active:()=>!!current,selected:()=>current,yaw:()=>viewYaw,resetView(){setRear(false);viewTilt=.23;lookDelay=0}}
 }

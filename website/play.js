@@ -7,10 +7,15 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
   const pos=hero.position,probe=new T.Vector3(),ray=new T.Raycaster(),cursor=new T.Vector2();
   let curveLean=0,turnMemory=1,rest=null,vaultPoint=null,plus,displays,missions,street,jumpTime=Infinity,jumpCam=0,speedCam=0,stepPhase=0;
   const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const drive=installDrivingInput($);
+  let queuedJump=false;
   function jump(){
     if(rest){rest.out=true;return}
-    if(busy||paused||portrait||overviewMode||missions?.riding()||missions?.opened()||jumpTime<1.18)return;
-    closeMenus();jumpTime=0
+    if(busy||paused||portrait||overviewMode||street?.active()||missions?.riding()||missions?.opened())return;
+    // Remember one press during landing recovery, never a second jump in flight.
+    if(jumpTime<1.18){if(jumpTime>=1.02)queuedJump=true;return}
+    closeMenus();
+    jumpTime=hypot(vx,vz)>2.5?.065:0
   }
   let room=-1,overviewMode=false,busy=false,paused=false,parkedForRace=false,sprint=false,near=null,vx=0,vz=0,heading=0,yaw=0,pitch=.18,zoom=4.3;
   let look=0,tilt=.212,camY=.43,lagX=0,lagZ=0,camDist=4.03,route=[],destination=null,stuck=0;
@@ -245,7 +250,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     }else if(near)change(near.i);else if(street.candidate())street.request();else menu(places)
   }
   function release(){
-    street?.clearInput();keys.clear();joyX=joyY=0;stickID=null;$('nub').style.transform='';vx=vz=0;
+    drive.clear();queuedJump=false;keys.clear();joyX=joyY=0;stickID=null;$('nub').style.transform='';vx=vz=0;
   }
   function updateInput(raw=false){
     let x=joyX+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
@@ -258,6 +263,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
   }
   function step(dt,t){
     jumpTime+=dt;
+    if(queuedJump&&jumpTime>=1.18){queuedJump=false;jump()}
     const pose=jumpPose(jumpTime);
     let [dx,dz]=updateInput(),speed=keys.has('shift')||sprint?5.25:1.56;
     if(keys.has('q')||keys.has('r'))look+=dt*(keys.has('q')?1.98:-1.98);
@@ -513,9 +519,10 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
   }
   function bindControls(){
     function winDialogOpen(){try{return parent.document.querySelector("dialog[open]")}catch{return false}}
+    const keyName=e=>e.code==='Space'?' ':e.key.toLowerCase();
     function key(e){
       if(parkedForRace||paused||busy||winDialogOpen()||e.altKey||e.ctrlKey||e.metaKey)return;
-      const k=e.key.toLowerCase();
+      const k=keyName(e);
       if(rest&&['m','j','f','p','v','escape'].includes(k)){rest.out=true;return}
       if(!missions.opened()&&plus.key(k,e))return;
       if(street.active()){
@@ -530,7 +537,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
       if(plus.active()&&['m','e','f','v'].includes(k))return;
       if(k==='f'&&room<0&&!e.repeat){e.preventDefault();street.request();return}
       if(k===' '){
-        if(e.target?.tagName==='BUTTON'&&e.target.matches(':focus-visible')&&!keys.size)return;
+        if(e.target?.tagName==='BUTTON'&&e.target.matches(':focus-visible')&&!keys.size&&stickID===null&&!route.length)return;
         e.preventDefault();if(!e.repeat)jump();return
       }
       if(e.target?.type==='range'&&k.startsWith('arrow'))return;
@@ -547,7 +554,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     }
     const wins=[window];try{if(parent!==window&&parent.document)wins.push(parent)}catch{}
     for(const win of wins){
-      win.addEventListener('keydown',key);win.addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
+      win.addEventListener('keydown',key);win.addEventListener('keyup',e=>keys.delete(keyName(e)));
       win.addEventListener('blur',release)
     }
     window.addEventListener('message',e=>{if(e.source!==parent)return;
@@ -594,11 +601,15 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
       const b=stick.getBoundingClientRect(),x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2,s=max(33,hypot(x,y));joyX=x/s;joyY=y/s;
       $('nub').style.transform='translate('+joyX*32+'px,'+joyY*32+'px)'
     }
-    stick.onpointerdown=e=>{closeMenus();stickID=e.pointerId;stick.setPointerCapture(stickID);joystick(e)};
+    stick.onpointerdown=e=>{
+      if(stickID!==null||e.button!==0)return;
+      e.preventDefault();closeMenus();
+      stickID=e.pointerId;stick.setPointerCapture(stickID);joystick(e)
+    };
     stick.onpointermove=joystick;
     stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{if(e.pointerId===stickID){joyX=joyY=0;stickID=null;$('nub').style.transform=''}};
-    $('jump').onclick=()=>plus.flying()?plus.jump():jump();
-    $('sprint').onclick=()=>{$('sprint').setAttribute('aria-pressed',String(sprint=!sprint))}
+    onGamePress($('jump'),()=>plus.flying()?plus.jump():jump());
+    onGamePress($('sprint'),()=>$('sprint').setAttribute('aria-pressed',String(sprint=!sprint)))
   }
   function vehicleStep(v,mult,dt,cycle){
     if(v.claimed){v.mesh.visible=false;return 0}
@@ -643,15 +654,16 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     street.enable(!missions.active()&&room<0);
     street.refresh(time);
     plus.tick(dt,time);
+    drive.mode(street.driving()?(street.selected().bike?'bike':'car'):missions.driving()?'course':'');
     if(plus.flying()){
       plus.fly(dt,time,...updateInput(true));yaw=atan2(camera.position.x-pos.x,camera.position.z-pos.z);heading=hero.rotation.y;hud(time);
       if(renderer.software)renderer.adjustDetail(true,time);
       return
     }
     if(street.active()){
-      const [steer,gas]=updateInput(true);
+      const [steer,gas,stunt]=drive.read(keys);
       if(keys.has('q')||keys.has('r'))street.orbitBy(dt*(keys.has('q')?1.94:-1.94),0);
-      const hold=plus.hold();street.update(dt,time,hold?0:steer,hold?0:gas,keys.has(' ')||hold,keys.has('shift'));
+      const hold=plus.hold();street.update(dt,time,hold?0:steer,hold?0:gas,keys.has(' ')||hold,!hold&&stunt);
       const ride=street.selected();
       if(ride){
         heading=ride.angle;yaw=street.yaw();
@@ -665,7 +677,8 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
     }
     if(missions.riding()){
       cast.visible=hero.visible=shadow.visible=false;
-      missions.pilot(dt,time,...updateInput(true));
+      const [steer,power]=missions.driving()?drive.read(keys):updateInput(true);
+      missions.pilot(dt,time,steer,power);
       if(renderer.software)renderer.adjustDetail(true,time);
       return
     }

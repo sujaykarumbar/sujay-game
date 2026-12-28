@@ -70,8 +70,6 @@
  .contract #glass #mapButton{top:167px}
  .contract.in-vehicle #objective{top:59px;width:247px}
  .contract.in-vehicle #roadMeter{top:166px}
- #pedals button{width:55px;height:67px;font-size:13px;border-radius:19px}
- .in-vehicle.in-motion #glass #pedals{gap:7px;right:12px}
  #gpsLine{bottom:161px}
 }
 @media(max-height:480px){#device{margin:auto}.in-vehicle #roadMeter{top:63px!important}#connection{display:none}#objective{top:62px!important}#gpsLine{top:67px;bottom:auto}#serviceRide{bottom:20px}}

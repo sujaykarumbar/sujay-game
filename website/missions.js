@@ -125,7 +125,7 @@ function installMissions({T,scene,plan,hero,camera,getRooms,release,closeMenus,s
      const fly=run.flight;
      $('speedUnit').textContent=fly?'Altitude · m':'Speed · km/h';
      $('rideHelp').innerHTML=fly?'<b>A / D</b> Steer &nbsp; <b>W / S</b> Rise / descend':'<b>A / D</b> Steer &nbsp; <b>W / S</b> Accelerate / brake';
-     if(matchMedia('(pointer:coarse), (max-width:820px)').matches)$('rideHelp').textContent=fly?'Drag to steer and change height':'Drag to steer, speed up or brake';
+     if(matchMedia('(pointer:coarse), (max-width:820px), (max-height:510px)').matches)$('rideHelp').textContent=fly?'Drag to steer and change height':'Turn the wheel · Gas / brake';
      rideHUD();return
    }
    if(id===6){refreshTarget();info('Find the glowing green USB in each room.');return}

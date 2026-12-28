@@ -33,7 +33,7 @@ Choose **Drive car** or **Ride bike** near the top left of the screen. Sujay wal
 - Press **F** near a vehicle or tap its prompt. A passing car or taxi can also be flagged down where there is space. It switches to the detailed coupe model in the same paint colour.
 - Use **W / S** to accelerate, brake and reverse. Steer with **A / D**. Arrow keys also work. Hold **Space** for the handbrake.
 - Drag to look around, use **Rear view** to look behind and press **C** to centre the camera.
-- On mobile, steer with the joystick and hold a pedal to accelerate or brake.
+- Hold the left or right arrow to steer a motorcycle. For cars, turn the steering wheel or slide its center sideways. Release to center it. Hold Gas or Brake with another finger.
 - Press **F** or select **Exit car** or **Dismount** to brake and step out. Leave space by at least one side. Your vehicle stays parked until the page reloads.
 
 You can drive between all six buildings and across the bridges. Get out to walk inside or start a mission.
@@ -84,7 +84,7 @@ Choose **Missions** or press **J**. Select any card to jump to its starting loca
 | Client Match | Read three sample briefs and choose the corresponding WebMorph sites with a tap or keys 1–3. | 150 XP |
 | Signal Sync | Follow the flashing pads with a tap or keys 1–4. Use Show pattern to watch again. | 200 XP |
 
-In vehicle missions, move to start and release the controls to cruise. The arrow keys and touch joystick work too. Align or Space guides you through the next checkpoint for a two-second penalty. Taking manual control cancels that assist. Press J or Escape to pause. These checkpoint courses follow fixed routes. In free roam you choose your route.
+In vehicle missions, move to start and release the controls to cruise. Arrow keys work in both courses. SafeDrive Sprint uses the wheel and pedals. Drone Rush keeps the flight stick. Align or Space guides you through the next checkpoint for a two-second penalty. Taking manual control cancels that assist. Press J or Escape to pause. These checkpoint courses follow fixed routes. In free roam you choose your route.
 
 Use Run on the outdoor mission banner for help reaching the next checkpoint or laptop. In Vault Run, Find guides the character to the drive. If an obstacle blocks the path, guidance starts again at the room entrance. Optional sound cues are off by default. Replays can improve your best time. Completed missions, the best lap and preferences are saved in this browser on this domain when local storage is available. Finish any four missions for the gold trail. Finish all seven for the prism trail and 1,500 XP. Toggle the trail from the board. Older four-mission saves still work.
 
@@ -109,7 +109,7 @@ The production branch is `main`. This site needs no tokens or environment variab
 ## Controls
 
 - Press V or choose Character to see the face. Drag to rotate. Press V again or start walking to return.
-- Walk with WASD or the arrow keys. Hold Shift to run. Jump with Space or the Jump touch button.
+- Walk with WASD or the arrow keys. Hold Shift to run and press Space while moving to jump. On touchscreens, tap Run and keep one thumb on the movement stick while tapping Jump with another finger.
 - Drag to look around, scroll to zoom and press C to center the camera.
 - Press M to select a room and run there. Movement cancels guidance.
 - Use E at a doorway to enter or near a museum exhibit to inspect it. Escape closes a panel or returns to the city from a room.

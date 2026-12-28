@@ -6,7 +6,7 @@
 #streetPicks svg{fill:none;stroke:var(--mint);stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:29px}
 #streetPicks #takeCar svg{stroke:#ff986a}
 #streetPicks small{font:12px monospace;color:#c4d5de;margin-top:3px;display:block}
-#streetHUD,#pedals,.on-quest #streetPicks,.in-interior #streetPicks,.portrait #streetPicks,.in-vehicle #streetPicks,.in-vehicle #questButton,.in-vehicle #glass :is(#actions,#hints,#prompt,#markers,#jump,#sprint,#trip),.in-vehicle:not(.in-motion) #touch{display:none!important}
+#streetHUD,.on-quest #streetPicks,.in-interior #streetPicks,.portrait #streetPicks,.in-vehicle #streetPicks,.in-vehicle #questButton,.in-vehicle #glass :is(#actions,#hints,#prompt,#markers,#jump,#sprint,#trip),.in-vehicle:not(.in-motion) #touch{display:none!important}
 .in-vehicle #glass #streetHUD{display:block!important}
 #streetMenu{position:absolute;right:26px;top:22px;display:flex;gap:10px}
 #streetMenu button{font-size:14px;min-width:100px;font-weight:bold;border-radius:11px;padding:13px 18px}
@@ -42,11 +42,7 @@
  #roadMeter p{margin:0 0 6px}
  #roadGear{font-size:12px}
  .in-vehicle #glass #mapButton{top:78px}
- .in-vehicle.in-motion #glass #pedals{position:absolute;bottom:30px;right:18px;display:flex!important;gap:12px}
- #pedals button{width:69px;height:83px;border-radius:24px;background:#091929d9;touch-action:none;border:1px solid #ffffff77;font-weight:bold;font-size:15px}
- #pedals #accelerate{background:#84efd6e8;color:#052224}
- #pedals button:active{transform:translateY(3px);filter:brightness(1.23)}
  .in-vehicle #glass #message{top:198px}
 }
-@media(max-height:510px){#streetPicks{top:63px;left:180px}#streetPicks small{display:none}#roadMeter{top:54px}#pedals button{height:66px}.in-vehicle #glass #message{top:66px}}
-@media(max-width:370px){#streetMenu #rearView{font-size:11px;padding:7px}#streetMenu button{font-size:11px;padding:8px}.in-vehicle #location{max-width:43%}#pedals button{width:60px}}
+@media(max-height:510px){#streetPicks{top:63px;left:180px}#streetPicks small{display:none}#roadMeter{top:54px}.in-vehicle #glass #message{top:66px}}
+@media(max-width:370px){#streetMenu #rearView{font-size:11px;padding:7px}#streetMenu button{font-size:11px;padding:8px}.in-vehicle #location{max-width:43%}}
