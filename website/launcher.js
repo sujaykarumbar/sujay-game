@@ -57,7 +57,8 @@
    loaded=true;bind(city.contentWindow);suspend();
    const doc=city.contentDocument;
    const sync=()=>{
-     document.body.classList.toggle('gamePanel',!!doc.querySelector('dialog[open]')||doc.body.matches('.portrait,.resting,.riding,.moving-on-foot'));
+     document.body.classList.toggle('gamePanel',!!doc.querySelector('dialog[open]')||doc.body.matches('.portrait,.resting,.riding'));
+     document.body.classList.toggle('moving-on-foot',doc.body.matches('.moving-on-foot'));
      document.body.classList.toggle('driveView',doc.body.matches('.in-vehicle'));
      document.body.classList.toggle('galleryView',doc.body.matches('.in-interior'))
    };

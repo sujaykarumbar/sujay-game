@@ -39,7 +39,9 @@ async function check(allowWebgl,direct){
    for(const state of ['idle','moving-on-foot','idle','moving-on-foot','in-vehicle','idle']){
      city.contentDocument.body.matches=selectors=>selectors.split(',').includes('.'+state)
      syncHeader()
-     assert.equal(marks.has('gamePanel')||marks.has('driveView'),state!=='idle','top bar visibility in '+state)
+     assert.equal(marks.has('moving-on-foot'),state==='moving-on-foot','match city movement in '+state)
+     assert.equal(marks.has('driveView'),state==='in-vehicle','keep parked vehicles separate')
+     assert(!marks.has('gamePanel'),'movement must allow the top bar to animate')
    }
    events.pointerdown({type:'pointerdown',pointerType:'touch',isTrusted:true});assert.equal(count,0)
    events.pointerup({type:'pointerup',pointerType:'touch',isTrusted:true});assert.equal(count,1)
