@@ -249,7 +249,15 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
       panel(near?.route||doors[room].id)
     }else if(near)change(near.i);else if(street.candidate())street.request();else menu(places)
   }
+  // A brief pause between steps or a change of direction shouldn't flash the bar.
+  let stillTime=Infinity;
+  function updateFootMotion(travel,dt){
+    stillTime=travel>.1?0:stillTime+dt;
+    document.body.classList.toggle('moving-on-foot',stillTime<.09)
+  }
   function release(){
+    stillTime=Infinity;
+    document.body.classList.remove('moving-on-foot');
     drive.clear();queuedJump=false;keys.clear();joyX=joyY=0;stickID=null;$('nub').style.transform='';vx=vz=0;
   }
   function updateInput(raw=false){
@@ -324,6 +332,7 @@ function installPlayer({T,plan,scene,sunLight,pedestrians,vehicles,camera,render
       vaultPoint=null
     }
     const travel=hypot(pos.x-oldX,pos.z-oldZ)/max(.001,dt);
+    updateFootMotion(travel,dt);
     if(automatic){
       stuck=travel<.09?stuck+dt:0;
       if(stuck>.46){const d=destination;stopRoute();if(d?.vehicle)street.request(d.vehicle.kind);else if(d)goto(d)}

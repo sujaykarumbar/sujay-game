@@ -13,7 +13,7 @@ function simulate(hz){
  const ctx=new Proxy({createRadialGradient:()=>({addColorStop:noop})},{get:(obj,k)=>obj[k]??noop})
  function node(){
    const classes=new Set()
-   return {style:{},dataset:{},classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),toggle:noop,contains:x=>classes.has(x)},
+   return {style:{},dataset:{},classList:{add:x=>classes.add(x),remove:x=>classes.delete(x),toggle:(x,on)=>on?classes.add(x):classes.delete(x),contains:x=>classes.has(x)},
      getContext:()=>ctx,addEventListener:on,setAttribute(k,v){this[k]=v},setPointerCapture:noop,
      getBoundingClientRect:()=>({left:0,top:0,width:120,height:120})}
  }
@@ -47,8 +47,16 @@ function simulate(hz){
  const down=(id,num,x,y)=>pointer(id,'down',num,x,y)
  const key=(key,code)=>events.keydown({key,code,target:{tagName:'BUTTON',matches:()=>true},preventDefault:noop})
  const pos=player.point()
+ const moving=()=>document.body.classList.contains('moving-on-foot')
+ advance()
+ assert(!moving(),'stationary on spawn')
+ key('ArrowUp');advance(Math.ceil(.3*hz))
+ assert(moving(),'walking hides the bar')
+ events.keyup({key:'ArrowUp'});advance(Math.ceil(.5*hz))
+ assert(!moving(),'the bar returns after slowing to a stop')
  function runningJump(){
    advance(hz)
+   assert(moving(),'running with a thumb on the stick')
    const start=pos.z
    down('jump',3)
    advance(Math.round(.44*hz))
@@ -68,13 +76,16 @@ function simulate(hz){
  down('stick',7,60,110) // second touch cannot replace the moving thumb
  runningJump()
  pointer('stick','up',1)
+ advance(Math.ceil(.5*hz))
+ assert(!moving(),'leaving Run toggled on while idle should still show the bar')
  $('sprint').onclick({detail:0})
  assert.equal($('sprint')['aria-pressed'],'false')
  key('Shift');key('W');advance(hz)
+ assert(moving(),'keyboard sprint')
  const z=pos.z
  key(' ','Space');advance(Math.round(.45*hz))
  assert(pos.y>.8&&z-pos.z>2,'Shift + movement + Space')
- events.blur();advance(hz)
+ events.blur();assert(!moving(),'reset even when the game stops rendering');advance(hz)
  mode='bike';advance()
  down('bikeLeft',1);down('accelerate',2)
  assert.deepEqual(advance(),[-1,1,false,false])

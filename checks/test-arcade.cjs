@@ -21,7 +21,7 @@ async function check(allowWebgl,direct){
     contentDocument:{querySelectorAll:()=>[],querySelector:()=>null,body:{matches:()=>false}},
     hasAttribute(name){return !!this[name]},dataset:{home:'city.html'}})
  const get=id=>elements[id]??=mock()
- let count=0,locked=0,iframe
+ let count=0,locked=0,iframe,syncHeader
  const doc={documentElement:{requestFullscreen(){count++;doc.fullscreenElement=this;events.fullscreenchange()}},
    exitFullscreen(){doc.fullscreenElement=null;events.fullscreenchange()},
    addEventListener:on,getElementById:get,
@@ -32,10 +32,15 @@ async function check(allowWebgl,direct){
  const history={pushState(s,_,url){history.state=s;loc.href=url},replaceState(s,_,url){history.state=s;loc.href=url},
    back(){loc.search='';events.popstate()}}
  new Function('document','window','location','addEventListener','history','fetch','MutationObserver',read('launcher.js'))(
-   doc,win,loc,on,history,async()=>({ok:true,text:async()=>raw.toString()}),class{observe(){} disconnect(){}})
+   doc,win,loc,on,history,async()=>({ok:true,text:async()=>raw.toString()}),class{constructor(fn){syncHeader=fn} observe(){} disconnect(){}})
  const city=get('city')
  if(!direct){
    assert.equal(city.src,'city.html');assert(!iframe);events.load()
+   for(const state of ['idle','moving-on-foot','idle','moving-on-foot','in-vehicle','idle']){
+     city.contentDocument.body.matches=selectors=>selectors.split(',').includes('.'+state)
+     syncHeader()
+     assert.equal(marks.has('gamePanel')||marks.has('driveView'),state!=='idle','top bar visibility in '+state)
+   }
    events.pointerdown({type:'pointerdown',pointerType:'touch',isTrusted:true});assert.equal(count,0)
    events.pointerup({type:'pointerup',pointerType:'touch',isTrusted:true});assert.equal(count,1)
    assert.equal(locked,1);await get('expand').onclick();assert.equal(locked,0)
