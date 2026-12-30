@@ -1,5 +1,5 @@
 /* Shared by the portfolio bar and the city iframe. Keep the bar's horizontal centering. */
-.moving-on-foot :is(.topbar, #questButton, #streetPicks) {
+.moving-on-foot :is(.topbar, #questButton, #streetPicks, #portraitView, #clock, #places) {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -11,10 +11,10 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .topbar, #questButton, #streetPicks {
+  .topbar, #questButton, #streetPicks, #portraitView, #clock, #places {
     transition: opacity .2s ease-out, translate .24s cubic-bezier(.2,.8,.3,1), transform .18s ease, visibility 0s;
   }
-  .moving-on-foot :is(.topbar, #questButton, #streetPicks) {
+  .moving-on-foot :is(.topbar, #questButton, #streetPicks, #portraitView, #clock, #places) {
     translate: 0 -8px;
     transition: opacity .15s ease-in, translate .15s ease-in, transform .15s ease, visibility 0s .15s;
   }
